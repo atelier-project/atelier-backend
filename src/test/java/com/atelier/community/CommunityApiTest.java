@@ -124,4 +124,20 @@ class CommunityApiTest {
         mvc.perform(delete(path).principal(admin)).andExpect(status().isNoContent());
         mvc.perform(get(download)).andExpect(status().isNotFound());
     }
+
+    @Test
+    void managesFaqAsAdmin() throws Exception {
+        String draft = "{\"title\":\"question\",\"content\":\"answer\"}";
+        mvc.perform(post("/faqs").principal(user).contentType("application/json").content(draft))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/faqs").principal(admin).contentType("application/json").content(draft))
+                .andExpect(status().isCreated());
+        String path = "/faqs/" + key();
+        mvc.perform(put(path).principal(admin).contentType("application/json").content(draft.replace("answer", "new")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/faqs")).andExpect(status().isOk());
+        mvc.perform(delete(path).principal(admin)).andExpect(status().isNoContent());
+        mvc.perform(put(path).principal(admin).contentType("application/json").content(draft))
+                .andExpect(status().isNotFound());
+    }
 }
