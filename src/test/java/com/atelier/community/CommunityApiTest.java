@@ -246,4 +246,19 @@ class CommunityApiTest {
         mvc.perform(post(room + "/messages").principal(user).contentType("application/json")
                 .content("{\"text\":\"hello\"}")).andExpect(status().isForbidden());
     }
+
+    @Test
+    void exhibitionShowsOnlyVisibleWorks() throws Exception {
+        galleryPost();
+        var today = PostService.now().toLocalDate();
+        db.update("insert into exhibition values('test-show','Monthly','Winter','Light','cover',?,?)", today, today);
+        db.update("insert into exhibition_work values('test-show',-601,1)");
+        mvc.perform(get("/exhibitions").param("activeOnly","true")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == 'test-show')]").isNotEmpty());
+        mvc.perform(get("/exhibitions/test-show")).andExpect(jsonPath("$.period").isString());
+        mvc.perform(get("/exhibitions/test-show/works")).andExpect(jsonPath("$[0].id").value("-601"));
+        db.update("update member set deleted_at=now() where id=-301");
+        mvc.perform(get("/exhibitions/test-show/works")).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/exhibitions/no-such-show/works")).andExpect(status().isNotFound());
+    }
 }
