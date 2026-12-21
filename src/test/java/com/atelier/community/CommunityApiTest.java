@@ -100,4 +100,28 @@ class CommunityApiTest {
         var file = new org.springframework.mock.web.MockMultipartFile("file", "bad.png", "image/png", new byte[]{1});
         mvc.perform(multipart("/posts/images").file(file).principal(user)).andExpect(status().isUnsupportedMediaType());
     }
+
+    @Test
+    void managesPinnedNoticeAndProtectsDeletedFiles() throws Exception {
+        var file = new org.springframework.mock.web.MockMultipartFile("file", "안내.pdf", "application/pdf",
+                "%PDF-1.4".getBytes());
+        mvc.perform(multipart("/notices/files").file(file).principal(admin)).andExpect(status().isCreated());
+        long fileId = key();
+        String draft = "{\"title\":\"news\",\"content\":\"story\",\"fileIds\":[" + fileId + "]}";
+        mvc.perform(post("/notices").principal(user).contentType("application/json").content(draft))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/notices").principal(admin).contentType("application/json").content(draft))
+                .andExpect(status().isCreated());
+        long id = key();
+        String path = "/notices/" + id;
+        mvc.perform(put(path).principal(admin).contentType("application/json").content(draft))
+                .andExpect(status().isOk());
+        mvc.perform(put("/notices/pins").principal(admin).contentType("application/json").content("[" + id + "]"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(path)).andExpect(jsonPath("$.pinOrder").value(1)).andExpect(jsonPath("$.views").value(1));
+        String download = path + "/files/" + fileId;
+        mvc.perform(get(download)).andExpect(status().isOk()).andExpect(content().bytes(file.getBytes()));
+        mvc.perform(delete(path).principal(admin)).andExpect(status().isNoContent());
+        mvc.perform(get(download)).andExpect(status().isNotFound());
+    }
 }
