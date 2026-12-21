@@ -77,6 +77,36 @@ class PostSearch {
         return new Page(content, total, (total + size - 1) / size, offset + size < total, page, size);
     }
 
+    enum Gallery {
+        CONTEST("join contest_entry g on g.post_id=p.id where g.contest_id=:key", "g.created_at desc"),
+        STUDIO("join studio_work g on g.post_id=p.id where g.studio_id=:key", "g.sort_order"),
+        EXHIBITION("join exhibition_work g on g.post_id=p.id where g.exhibition_id=:key", "g.sort_order"),
+        OWN("where p.member_id=:key", "p.created_at desc");
+
+        final String condition;
+        final String order;
+
+        Gallery(String condition, String order) {
+            this.condition = condition;
+            this.order = order;
+        }
+    }
+
+    List<ScreenResponse.Artwork> gallery(Gallery gallery, Object key, Long viewer, int page, int size) {
+        if (page < 0 || size < 1 || size > 100) throw new ResponseStatusException(BAD_REQUEST);
+        var params = new HashMap<String, Object>();
+        params.put("key", key);
+        params.put("viewer", viewer);
+        params.put("limit", size);
+        params.put("offset", (long) page * size);
+        String sql = SELECT + " from general_post p join member m on m.id=p.member_id " + gallery.condition + """
+                 and p.deleted_at is null and m.deleted_at is null
+                 and exists(select 1 from upload_file f where f.target_type='GENERAL_POST_IMAGE' and f.target_id=p.id)
+                 order by
+                """ + gallery.order + ",p.id desc limit :limit offset :offset";
+        return fetch(sql, params).stream().map(ScreenResponse::artwork).toList();
+    }
+
     private List<PostReader.Artwork> fetch(String sql, Map<String, Object> params) {
         // Load all photos for the page in one query, preserving each gallery's order.
         Map<Long, List<PostReader.Image>> galleries = new LinkedHashMap<>();

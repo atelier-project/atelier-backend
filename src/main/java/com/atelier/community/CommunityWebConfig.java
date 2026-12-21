@@ -15,7 +15,7 @@ public class CommunityWebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         if (origins.length == 0) return;
-        for (String path : List.of("/home/**", "/posts/**", "/notices/**", "/faqs/**")) {
+        for (String path : List.of("/contests/**", "/studios/**", "/exhibitions/**", "/home/**", "/posts/**", "/notices/**", "/faqs/**")) {
             registry.addMapping(path).allowedOrigins(origins).allowCredentials(true)
                     .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS");
         }

@@ -188,4 +188,38 @@ class CommunityApiTest {
                 .andExpect(jsonPath("$[0].images").isArray());
         mvc.perform(get("/posts").param("size","0")).andExpect(status().isBadRequest());
     }
+
+    void galleryPost() {
+        db.update("""
+                insert into general_post(id,member_id,title,created_at,updated_at)
+                values(-601,-301,'gallery',now(),now())
+                """);
+        db.update("""
+                insert into upload_file(member_id,target_type,target_id,original_name,stored_path,
+                content_type,file_size,sort_order,created_at,updated_at)
+                values(-301,'GENERAL_POST_IMAGE',-601,'gallery.png','gallery-test','image/png',10,0,now(),now())
+                """);
+    }
+
+    @Test
+    void contestAcceptsOnlyOwnedPhotosOnce() throws Exception {
+        galleryPost();
+        var now = PostService.now();
+        db.update("insert into contest values('api-test','Monthly','Winter','Light','cover',?,?)",
+                now.minusDays(1), now.plusDays(1));
+        mvc.perform(get("/contests")).andExpect(status().isOk());
+        mvc.perform(get("/contests/api-test/candidates").principal(user))
+                .andExpect(jsonPath("$[0].id").value("-601"));
+        String entries = "/contests/api-test/entries";
+        String json = "{\"postId\":-601}";
+        mvc.perform(post(entries).principal(admin).contentType("application/json").content(json))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(entries).principal(user).contentType("application/json").content(json))
+                .andExpect(status().isCreated());
+        mvc.perform(post(entries).principal(user).contentType("application/json").content(json))
+                .andExpect(status().isConflict());
+        mvc.perform(get(entries)).andExpect(jsonPath("$[0].id").value("-601"));
+        db.update("update general_post set deleted_at=now() where id=-601");
+        mvc.perform(get(entries)).andExpect(jsonPath("$").isEmpty());
+    }
 }

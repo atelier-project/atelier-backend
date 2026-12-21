@@ -22,6 +22,12 @@ public class RequestMember {
         }
     }
 
+    public long require(Principal principal) {
+        Long id = viewer(principal);
+        if (id == null) throw new ResponseStatusException(UNAUTHORIZED);
+        return id;
+    }
+
     public long admin(Principal principal) {
         var actor = access.activeMember(viewer(principal));
         if (!actor.admin()) throw new ResponseStatusException(FORBIDDEN);
