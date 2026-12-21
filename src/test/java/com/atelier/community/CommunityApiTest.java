@@ -60,6 +60,8 @@ class CommunityApiTest {
         mvc.perform(post(path + "/comments").principal(user).contentType("application/json")
                 .content("{\"content\":\"hello\"}")).andExpect(status().isCreated());
         String reply = path + "/comments/" + key();
+        mvc.perform(get(path + "/comments").param("format","screen"))
+                .andExpect(jsonPath("$[0].text").value("hello")).andExpect(jsonPath("$[0].authorId").isString());
         mvc.perform(put(reply + "/like").principal(admin)).andExpect(status().isNoContent());
         mvc.perform(get(path + "/comments").principal(admin)).andExpect(jsonPath("$[0].liked").value(true));
         mvc.perform(delete(reply + "/like").principal(admin)).andExpect(status().isNoContent());
@@ -89,6 +91,10 @@ class CommunityApiTest {
         String post = "/posts/" + key();
         String image = post + "/images/" + imageId;
         mvc.perform(get(post)).andExpect(jsonPath("$.images[0].url").value(image));
+        mvc.perform(get(post).param("format","screen")).andExpect(jsonPath("$.type").value("community"))
+                .andExpect(jsonPath("$.author.name").value("api-user"))
+                .andExpect(jsonPath("$.images[0]").isString()).andExpect(jsonPath("$.updatedAt").doesNotExist())
+                .andExpect(jsonPath("$.imageIds[0]").value(Long.toString(imageId)));
         mvc.perform(get(image)).andExpect(status().isOk()).andExpect(content().bytes(png));
         mvc.perform(put(post).principal(user).contentType("application/json")
                 .content("{\"title\":\"new\",\"description\":\"story\"}")).andExpect(status().isOk());

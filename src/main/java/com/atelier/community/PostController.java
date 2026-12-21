@@ -25,6 +25,8 @@ public class PostController {
     private final RequestMember members;
     private final DailyViews views;
 
+    enum Format { raw, screen }
+
     record Draft(String title, String description, List<@NotNull Long> imageIds) {
         List<Long> images() { return imageIds == null ? List.of() : imageIds; }
     }
@@ -46,17 +48,21 @@ public class PostController {
             @RequestParam(defaultValue = "false") boolean multiplePhotos,
             @RequestParam(defaultValue = "false") boolean popularOnly,
             @RequestParam(required = false) Integer size,
-            @RequestParam(defaultValue = "false") boolean paged) {
+            @RequestParam(defaultValue = "false") boolean paged,
+            @RequestParam(defaultValue = "raw") Format format) {
         var filter = new PostSearch.Filter(keyword, sort, multiplePhotos ? 2 : 0, popularOnly);
         var result = search.search(filter, page, size == null ? 24 : size, members.viewer(principal));
+        if (format == Format.screen) return ScreenResponse.page(result);
         return paged || size != null ? result : result.content();
     }
 
     @GetMapping("/{id}")
     @Transactional
-    public PostReader.Artwork detail(@PathVariable long id, HttpServletRequest request) {
+    public Object detail(@PathVariable long id, HttpServletRequest request,
+                         @RequestParam(defaultValue = "raw") Format format) {
         var post = reader.detail(id, members.viewer(request.getUserPrincipal()));
-        return views.count(DailyViews.Target.POST, id, request) ? post.withView() : post;
+        if (views.count(DailyViews.Target.POST, id, request)) post = post.withView();
+        return format == Format.screen ? ScreenResponse.artwork(post) : post;
     }
 
     @PostMapping
@@ -77,9 +83,11 @@ public class PostController {
     }
 
     @GetMapping("/{id}/comments")
-    public List<CommentService.Reply> replies(Principal principal, @PathVariable long id,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort) {
-        return comments.list(id, members.viewer(principal), page, popular(sort));
+    public List<?> replies(Principal principal, @PathVariable long id,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort,
+            @RequestParam(defaultValue = "raw") Format format) {
+        var replies = comments.list(id, members.viewer(principal), page, popular(sort));
+        return format == Format.screen ? replies.stream().map(ScreenResponse::comment).toList() : replies;
     }
 
     @PostMapping("/{id}/comments")
