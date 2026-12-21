@@ -222,4 +222,28 @@ class CommunityApiTest {
         db.update("update general_post set deleted_at=now() where id=-601");
         mvc.perform(get(entries)).andExpect(jsonPath("$").isEmpty());
     }
+
+    @Test
+    void studioMembershipAndChat() throws Exception {
+        galleryPost();
+        db.update("insert into studio values('test-room','Watercolor','Seoul','Intro','cover','Saturday')");
+        db.update("insert into studio_work values('test-room',-601,1)");
+        String room = "/studios/test-room";
+        mvc.perform(get("/studios").param("keyword","Water").param("region","Seoul"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].meeting").value("Saturday"));
+        mvc.perform(get("/studios/regions")).andExpect(status().isOk());
+        mvc.perform(get(room + "/works")).andExpect(jsonPath("$[0].id").value("-601"));
+        mvc.perform(get(room + "/messages").principal(user)).andExpect(status().isForbidden());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(room + "/membership").principal(user)).andExpect(status().isNoContent());
+        }
+        mvc.perform(get("/studios").param("joinedOnly","true").principal(user))
+                .andExpect(jsonPath("$[0].members").value(1)).andExpect(jsonPath("$[0].joined").value(true));
+        mvc.perform(post(room + "/messages").principal(user).contentType("application/json")
+                .content("{\"text\":\"hello\"}")).andExpect(status().isCreated());
+        mvc.perform(get(room + "/messages").principal(user)).andExpect(jsonPath("$[0].text").value("hello"));
+        mvc.perform(delete(room + "/membership").principal(user)).andExpect(status().isNoContent());
+        mvc.perform(post(room + "/messages").principal(user).contentType("application/json")
+                .content("{\"text\":\"hello\"}")).andExpect(status().isForbidden());
+    }
 }
