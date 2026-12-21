@@ -4,6 +4,8 @@
 
 ### Added
 
+- FAQ 공개 목록 조회 API 구현
+
 - Docker Compose로 MySQL 8.4.13을 실행하고 볼륨에 데이터를 보관하는 로컬 개발 환경 구성
 - 최초 실행 시 Atelier v1.0 테이블 8개를 생성하는 초기화 스크립트 추가
 - 로컬 DB 계정 설정을 위한 환경변수 예시 파일(`.env.example`) 추가
