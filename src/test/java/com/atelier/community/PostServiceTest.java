@@ -52,4 +52,23 @@ class PostServiceTest {
         assertThatThrownBy(() -> posts.save(-10L, null, "test", " ", List.of()))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("400");
     }
+
+    @Autowired CommentService comments;
+
+    @Test
+    void editsAndRemovesComments() {
+        long post = posts.save(-10L, null, "test", "story", List.of());
+        long id = comments.save(-11L, post, null, "hello");
+        comments.save(-11L, post, id, "edited");
+        assertThat(comments.list(post, null, 0, true)).extracting(CommentService.Reply::content)
+                .containsExactly("edited");
+        comments.delete(-12L, post, id);
+        assertThat(comments.list(post, -11L, 0, false)).isEmpty();
+    }
+
+    @Test
+    void rejectsAnonymousComments() {
+        assertThatThrownBy(() -> comments.save(null, 1L, null, "hello"))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("401");
+    }
 }
