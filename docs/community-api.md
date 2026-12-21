@@ -69,7 +69,7 @@ multipart/form-data의 file 필드로 한 번에 한 파일씩 전송한다. 응
 ## 기존 MySQL 볼륨 업데이트
 
 새 Docker 볼륨은 초기화 시 01-schema.sql과 02-community.sql을 순서대로 실행한다.
-기존 볼륨은 자동 갱신되지 않는다. 백엔드 루트에서 아래 명령으로 추가 테이블 8개를 생성한다.
+기존 볼륨은 Compose의 prepare가 02-community.sql을 자동 적용한다. 단독 MySQL 컨테이너에서 수동 적용할 때만 아래 명령을 사용한다.
 이 스크립트는 기존 테이블과 데이터를 유지한다.
 
 ```powershell
@@ -80,7 +80,7 @@ docker compose exec mysql sh -c 'mysql -uroot -p "$MYSQL_DATABASE" < /docker-ent
 비밀번호 요청 시 로컬 MySQL root 암호를 입력한다. 다른 MySQL 환경은 관리 도구에서
 `docker/mysql/init/02-community.sql`을 실행한다. 대상 DB는 atelier다.
 
-선택 사항으로 atelier를 선택한 뒤 `docker/mysql/examples/community.sql`을 실행하면 현재 주·월의
+Compose의 체험 모드는 예제 데이터를 자동 적용한다. 수동 설치 시 atelier를 선택한 뒤 `docker/mysql/examples/community.sql`을 실행하면 현재 주·월의
 대회 및 주제 3개, 작업실 2개, 전시 1개가 생긴다. 표지 경로는 프론트 public/mock 기준이다.
 기존 ID는 덮어쓰지 않는다. 작품과 회원 데이터는 생성하지 않는다. 운영자가 studio_work와
 exhibition_work에 공개 게시글 ID와 순서를 등록하면 갤러리에 표시된다.
