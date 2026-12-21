@@ -32,7 +32,7 @@ class PostService {
                 || imageIds.size() > 10 || imageIds.stream().distinct().count() != imageIds.size()) {
             throw new ResponseStatusException(BAD_REQUEST);
         }
-        var post = postId == null ? new GeneralPost() : access.visiblePost(postId);
+        var post = postId == null ? new GeneralPost() : access.lockVisiblePost(postId);
         if (postId == null) {
             post.memberId = actor.id();
             post.createdAt = now();
@@ -51,7 +51,7 @@ class PostService {
 
     void delete(Long authenticatedId, long id) {
         var actor = access.activeMember(authenticatedId);
-        var post = access.visiblePost(id);
+        var post = access.lockVisiblePost(id);
         actor.requireOwner(post.memberId, true);
         post.deletedAt = now();
         em.flush();

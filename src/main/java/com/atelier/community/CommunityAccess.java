@@ -27,10 +27,18 @@ class CommunityAccess {
     }
 
     GeneralPost visiblePost(long id) {
+        return findPost(id, false);
+    }
+
+    GeneralPost lockVisiblePost(long id) {
+        return findPost(id, true);
+    }
+
+    private GeneralPost findPost(long id, boolean lock) {
         var post = em.createNativeQuery("""
                 select p.* from general_post p join member m on m.id=p.member_id
                 where p.id=?1 and p.deleted_at is null and m.deleted_at is null
-                """, GeneralPost.class).setParameter(1, id).getSingleResultOrNull();
+                """ + (lock ? " for update of p" : ""), GeneralPost.class).setParameter(1, id).getSingleResultOrNull();
         if (post == null) throw new ResponseStatusException(NOT_FOUND);
         return (GeneralPost) post;
     }
