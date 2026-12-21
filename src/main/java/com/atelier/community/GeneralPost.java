@@ -10,6 +10,7 @@ class GeneralPost {
     long memberId;
     String title;
     String content;
+    @Column(updatable = false)
     int viewCount;
     LocalDateTime createdAt;
     LocalDateTime updatedAt;

@@ -1,5 +1,7 @@
 package com.atelier.notice;
 
+import com.atelier.community.DailyViews;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +19,7 @@ import static org.springframework.http.HttpStatus.*;
 @Transactional(readOnly = true)
 public class NoticeController {
     private final NoticeRepository notices;
+    private final DailyViews views;
 
     record Page(List<NoticeRepository.Summary> content, long totalElements, long totalPages) {}
 
@@ -46,7 +49,8 @@ public class NoticeController {
                   List<Image> images, Link previous, Link next) {}
 
     @GetMapping("/{id}")
-    public Detail detail(@PathVariable long id) {
+    @Transactional
+    public Detail detail(@PathVariable long id, HttpServletRequest request) {
         var notice = notices.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
         var links = notices.neighbors(id);
@@ -58,7 +62,7 @@ public class NoticeController {
                         .fromCurrentRequestUri().path("/files/{file}").buildAndExpand(u.getId()).toUriString(),
                         u.getName())).toList();
         return new Detail(id, notice.title, notice.content, notice.createdAt, notice.updatedAt,
-                notice.viewCount, notice.pinOrder, files, images,
+                notice.viewCount + (views.count(DailyViews.Target.NOTICE, id, request) ? 1 : 0), notice.pinOrder, files, images,
                 links.getPreviousId() == null ? null : new Link(links.getPreviousId(), links.getPreviousTitle()),
                 links.getNextId() == null ? null : new Link(links.getNextId(), links.getNextTitle()));
     }

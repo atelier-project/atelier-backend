@@ -15,10 +15,15 @@ class PostReader {
     private final CommunityAccess access;
     private final JdbcClient db;
 
-    record Image(long id, String name) {}
+    record Image(long id, String name, String url) {}
     record Artwork(long id, String title, String description, long authorId, String nickname,
                    String profileImagePath, LocalDateTime createdAt, LocalDateTime updatedAt,
-                   int views, long likes, boolean liked, long comments, List<Image> images) {}
+                   int views, long likes, boolean liked, long comments, List<Image> images) {
+        Artwork withView() {
+            return new Artwork(id, title, description, authorId, nickname, profileImagePath, createdAt,
+                    updatedAt, views + 1, likes, liked, comments, images);
+        }
+    }
 
     Artwork detail(long id, Long viewer) {
         return describe(access.visiblePost(id), viewer);
@@ -26,7 +31,8 @@ class PostReader {
 
     Artwork describe(GeneralPost post, Long viewer) {
         var images = db.sql("""
-                select id, original_name as name from upload_file
+                select id, original_name as name, concat('/posts/',target_id,'/images/',id) as url
+                from upload_file
                 where target_type='GENERAL_POST_IMAGE' and target_id=? order by sort_order,id
                 """).param(post.id).query(Image.class).list();
         return db.sql("""
