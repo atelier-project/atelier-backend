@@ -7,6 +7,9 @@ spring:
     hibernate:
       ddl-auto: validate
 
+atelier:
+  frontend-origins: http://localhost:5173,http://localhost:5174
+
 logging:
   level:
     org.hibernate.SQL: debug
