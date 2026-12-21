@@ -100,6 +100,13 @@ public class UploadStore {
         }
     }
 
+    void removeLinked(List<String> types, List<Long> ids) {
+        db.sql("""
+                select id, stored_path as path from upload_file
+                where target_type in (:types) and target_id in (:ids) for update
+                """).param("types", types).param("ids", ids).query(Stored.class).list().forEach(this::remove);
+    }
+
     private void remove(Stored file) {
         db.sql("delete from upload_file where id=?").param(file.id()).update();
         deleteOnCompletion(resolve(file.path()), true);

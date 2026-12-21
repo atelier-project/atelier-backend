@@ -261,4 +261,73 @@ class CommunityApiTest {
         mvc.perform(get("/exhibitions/test-show/works")).andExpect(jsonPath("$").isEmpty());
         mvc.perform(get("/exhibitions/no-such-show/works")).andExpect(status().isNotFound());
     }
+
+    @Autowired ContentRetention retention;
+
+    @Test
+    void removesOnlyExpiredContentAndItsOwnAttachments() {
+        var now = java.time.LocalDateTime.of(1900, 2, 1, 3, 30);
+        var cutoff = now.minusDays(30);
+        db.update("""
+                insert into general_post(id,member_id,title,created_at,updated_at,deleted_at) values
+                (-710,-301,'expired',now(),now(),?),(-711,-301,'recent',now(),now(),?),
+                (-712,-301,'active',now(),now(),null)
+                """, cutoff, cutoff.plusSeconds(1));
+        db.update("""
+                insert into comment(id,general_post_id,member_id,content,created_at,updated_at,deleted_at) values
+                (-710,-710,-302,'child',now(),now(),null),(-711,-712,-302,'expired',now(),now(),?)
+                """, cutoff);
+        db.update("insert into comment_like(member_id,comment_id,created_at,updated_at) values(-301,-710,now(),now())");
+        db.update("insert into general_post_like(member_id,general_post_id,created_at,updated_at) values(-302,-710,now(),now())");
+        db.update("""
+                insert into notice(id,member_id,title,content,created_at,updated_at,deleted_at) values
+                (-710,-302,'visible','test',now(),now(),null),(-711,-302,'expired','test',now(),now(),?)
+                """, cutoff);
+        db.update("insert into faq(id,member_id,title,content,created_at,updated_at,deleted_at) values(-710,-302,'test','test',now(),now(),?)", cutoff);
+        for (var type : java.util.List.of("NOTICE_IMAGE", "NOTICE_ATTACHMENT", "GENERAL_POST_IMAGE")) {
+            for (int id : new int[]{-710,-711}) {
+                db.update("""
+                        insert into upload_file(member_id,target_type,target_id,original_name,stored_path,
+                                content_type,file_size,created_at,updated_at) values(-301,?,?,'test',?,'image/png',10,now(),now())
+                        """, type, id, "retention-" + type + id);
+            }
+        }
+        retention.purge(now);
+        retention.purge(now);
+        org.assertj.core.api.Assertions.assertThat(db.queryForList(
+                "select stored_path from upload_file where target_id in (-710,-711)", String.class))
+                .containsExactlyInAnyOrder("retention-GENERAL_POST_IMAGE-711", "retention-NOTICE_IMAGE-710",
+                        "retention-NOTICE_ATTACHMENT-710");
+        org.assertj.core.api.Assertions.assertThat(db.queryForList(
+                "select id from general_post where id between -712 and -710", Long.class))
+                .containsExactlyInAnyOrder(-711L,-712L);
+        for (String query : java.util.List.of("comment where id in (-710,-711)", "notice where id=-711",
+                "faq where id=-710", "comment_like where comment_id=-710", "general_post_like where general_post_id=-710")) {
+            org.assertj.core.api.Assertions.assertThat(db.queryForObject("select count(*) from " + query, Long.class)).isZero();
+        }
+    }
+
+    @Test
+    void updatingPhotoOrderAndRemovingOneKeepsOnlyTheSelectedImage() throws Exception {
+        galleryPost();
+        db.update("""
+                insert into upload_file(member_id,target_type,original_name,stored_path,content_type,file_size,created_at,updated_at)
+                values(-301,'GENERAL_POST_IMAGE','second.png','second-gallery-test','image/png',10,now(),now())
+                """);
+        long second = key();
+        long first = db.queryForObject("select id from upload_file where stored_path='gallery-test'", Long.class);
+        String post = "/posts/-601";
+        mvc.perform(put(post).principal(user).contentType("application/json")
+                        .content("{\"title\":\"reordered\",\"imageIds\":[" + second + "," + first + "]}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(post)).andExpect(jsonPath("$.images[0].id").value(second))
+                .andExpect(jsonPath("$.images[1].id").value(first));
+        mvc.perform(put(post).principal(user).contentType("application/json")
+                        .content("{\"title\":\"one\",\"imageIds\":[" + first + "]}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(post)).andExpect(jsonPath("$.images.length()").value(1))
+                .andExpect(jsonPath("$.images[0].id").value(first));
+        org.assertj.core.api.Assertions.assertThat(db.queryForObject(
+                "select count(*) from upload_file where id=?", Integer.class, second)).isZero();
+    }
 }
