@@ -73,4 +73,31 @@ class CommunityApiTest {
         em.clear();
         mvc.perform(get(path)).andExpect(status().isNotFound());
     }
+
+    @Test
+    void uploadAndReadPhotoOnlyPost() throws Exception {
+        byte[] png = java.util.Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRfoAAAAASUVORK5CYII=");
+        var file = new org.springframework.mock.web.MockMultipartFile("file", "art.png", "image/png", png);
+        mvc.perform(multipart("/posts/images").file(file).principal(user)).andExpect(status().isCreated());
+        long imageId = key();
+        String json = "{\"title\":\"photo\",\"imageIds\":[" + imageId + "]}";
+        mvc.perform(post("/posts").principal(admin).contentType("application/json").content(json))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/posts").principal(user).contentType("application/json").content(json))
+                .andExpect(status().isCreated());
+        String post = "/posts/" + key();
+        String image = post + "/images/" + imageId;
+        mvc.perform(get(post)).andExpect(jsonPath("$.images[0].url").value(image));
+        mvc.perform(get(image)).andExpect(status().isOk()).andExpect(content().bytes(png));
+        mvc.perform(put(post).principal(user).contentType("application/json")
+                .content("{\"title\":\"new\",\"description\":\"story\"}")).andExpect(status().isOk());
+        mvc.perform(get(image)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsDisguisedImage() throws Exception {
+        var file = new org.springframework.mock.web.MockMultipartFile("file", "bad.png", "image/png", new byte[]{1});
+        mvc.perform(multipart("/posts/images").file(file).principal(user)).andExpect(status().isUnsupportedMediaType());
+    }
 }

@@ -18,6 +18,7 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 class PostService {
     private final EntityManager em;
     private final CommunityAccess access;
+    private final UploadStore uploads;
 
     static LocalDateTime now() {
         return LocalDateTime.now(ZoneId.of("Asia/Seoul")).withNano(0);
@@ -43,26 +44,7 @@ class PostService {
         post.updatedAt = now();
         if (postId == null) em.persist(post);
 
-        for (int i = 0; i < imageIds.size(); i++) {
-            int count = em.createNativeQuery("""
-                    update upload_file set target_id=?1, sort_order=?2, updated_at=?3
-                    where id=?4 and member_id=?5 and target_type='GENERAL_POST_IMAGE'
-                      and (target_id is null or target_id=?1)
-                    """).setParameter(1, post.id).setParameter(2, i).setParameter(3, now())
-                    .setParameter(4, imageIds.get(i)).setParameter(5, actor.id()).executeUpdate();
-            if (count != 1) throw new ResponseStatusException(BAD_REQUEST);
-        }
-        if (postId != null) {
-            var old = em.createNativeQuery("""
-                    select id from upload_file where target_type='GENERAL_POST_IMAGE' and target_id=?1
-                    """, Long.class).setParameter(1, post.id).getResultList();
-            for (Object fileId : old) {
-                if (!imageIds.contains(fileId)) {
-                    em.createNativeQuery("delete from upload_file where id=?1 and target_id=?2")
-                            .setParameter(1, fileId).setParameter(2, post.id).executeUpdate();
-                }
-            }
-        }
+        uploads.link(actor.id(), UploadStore.Kind.GENERAL_POST_IMAGE, post.id, imageIds);
         return post.id;
     }
 
