@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.post.PostMapper">
+
+    <sql id="listColumns">
+        p.id, p.member_id, p.title, p.view_count, p.created_at, p.updated_at,
+        m.nickname AS author_nickname,
+        m.profile_image_path AS author_profile_image_path,
+        (SELECT COUNT(*) FROM general_post_like l WHERE l.general_post_id = p.id) AS like_count,
+        EXISTS(SELECT 1 FROM general_post_like l
+               WHERE l.general_post_id = p.id AND l.member_id = #{viewerId}) AS liked,
+        (SELECT f.id FROM upload_file f
+         WHERE f.target_type = 'GENERAL_POST' AND f.target_id = p.id
+         ORDER BY f.sort_order, f.id LIMIT 1) AS thumbnail_file_id,
+        (SELECT COUNT(*) FROM upload_file f
+         WHERE f.target_type = 'GENERAL_POST' AND f.target_id = p.id) AS image_count
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO general_post (member_id, title, content, created_at, updated_at)
+        VALUES (#{memberId}, #{title}, #{content}, NOW(), NOW())
+    </insert>
+
+    <select id="findDetail" resultType="PostRow">
+        SELECT <include refid="listColumns"/>, p.content, (p.updated_at &gt; p.created_at) AS edited
+        FROM general_post p JOIN member m ON m.id = p.member_id
+        WHERE p.id = #{id} AND p.deleted_at IS NULL AND m.deleted_at IS NULL
+    </select>
+
+    <select id="selectList" resultType="PostRow">
+        SELECT <include refid="listColumns"/>, p.id AS cursor_id
+        FROM general_post p JOIN member m ON m.id = p.member_id
+        WHERE p.deleted_at IS NULL AND m.deleted_at IS NULL
+        <if test="cursor != null">AND p.id &lt; #{cursor}</if>
+        ORDER BY p.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectByMember" resultType="PostRow">
+        SELECT <include refid="listColumns"/>, p.id AS cursor_id
+        FROM general_post p JOIN member m ON m.id = p.member_id
+        WHERE p.member_id = #{memberId} AND p.deleted_at IS NULL AND m.deleted_at IS NULL
+        <if test="cursor != null">AND p.id &lt; #{cursor}</if>
+        ORDER BY p.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectLikedBy" resultType="PostRow">
+        SELECT p.id, p.member_id, p.title, p.view_count, p.created_at, p.updated_at,
+               m.nickname AS author_nickname,
+               m.profile_image_path AS author_profile_image_path,
+               (SELECT COUNT(*) FROM general_post_like x WHERE x.general_post_id = p.id) AS like_count,
+               TRUE AS liked,
+               (SELECT f.id FROM upload_file f
+                WHERE f.target_type = 'GENERAL_POST' AND f.target_id = p.id
+                ORDER BY f.sort_order, f.id LIMIT 1) AS thumbnail_file_id,
+               (SELECT COUNT(*) FROM upload_file f
+                WHERE f.target_type = 'GENERAL_POST' AND f.target_id = p.id) AS image_count,
+               l.id AS cursor_id
+        FROM general_post_like l
+        JOIN general_post p ON p.id = l.general_post_id
+        JOIN member m ON m.id = p.member_id
+        WHERE l.member_id = #{memberId} AND p.deleted_at IS NULL AND m.deleted_at IS NULL
+        <if test="cursor != null">AND l.id &lt; #{cursor}</if>
+        ORDER BY l.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countAlive" resultType="int">
+        SELECT COUNT(*) FROM general_post p JOIN member m ON m.id = p.member_id
+        WHERE p.id = #{id} AND p.deleted_at IS NULL AND m.deleted_at IS NULL
+    </select>
+
+    <update id="update">
+        UPDATE general_post SET title = #{title}, content = #{content}, updated_at = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="softDelete">
+        UPDATE general_post SET deleted_at = NOW(), updated_at = NOW() WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <update id="increaseViewCount">
+        UPDATE general_post SET view_count = view_count + 1 WHERE id = #{id}
+    </update>
+
+    <insert id="insertLike">
+        INSERT IGNORE INTO general_post_like (general_post_id, member_id, created_at, updated_at)
+        VALUES (#{postId}, #{memberId}, NOW(), NOW())
+    </insert>
+
+    <delete id="deleteLike">
+        DELETE FROM general_post_like WHERE general_post_id = #{postId} AND member_id = #{memberId}
+    </delete>
+
+</mapper>

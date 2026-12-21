@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.member.MemberMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO member (nickname, email, phone, password, name, birth_date, created_at, updated_at)
+        VALUES (#{nickname}, #{email}, #{phone}, #{password}, #{name}, #{birthDate}, NOW(), NOW())
+    </insert>
+
+    <select id="findById" resultType="Member">
+        SELECT * FROM member WHERE id = #{id}
+    </select>
+
+    <select id="findByIdForUpdate" resultType="Member">
+        SELECT * FROM member WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="findAliveById" resultType="Member">
+        SELECT * FROM member WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="findAliveByNickname" resultType="Member">
+        SELECT * FROM member WHERE nickname = #{nickname} AND deleted_at IS NULL
+    </select>
+
+    <select id="findByNickname" resultType="Member">
+        SELECT * FROM member WHERE nickname = #{nickname}
+    </select>
+
+    <select id="findByEmail" resultType="Member">
+        SELECT * FROM member WHERE email = #{email}
+    </select>
+
+    <select id="findByPhone" resultType="Member">
+        SELECT * FROM member WHERE phone = #{phone}
+    </select>
+
+    <select id="countByNickname" resultType="int">
+        SELECT COUNT(*) FROM member WHERE nickname = #{nickname}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <select id="countByEmail" resultType="int">
+        SELECT COUNT(*) FROM member WHERE email = #{email}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <select id="countByPhone" resultType="int">
+        SELECT COUNT(*) FROM member WHERE phone = #{phone}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <update id="updateLoginState">
+        UPDATE member SET login_fail_count = #{failCount}, locked_until = #{lockedUntil} WHERE id = #{id}
+    </update>
+
+    <update id="updateProfile">
+        UPDATE member SET nickname = #{nickname}, profile_image_path = #{profileImagePath}, updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateInfo">
+        UPDATE member
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="email != null">email = #{email},</if>
+            <if test="password != null">password = #{password},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="resetPassword">
+        UPDATE member SET password = #{password}, login_fail_count = 0, locked_until = NULL, updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="softDelete">
+        UPDATE member SET deleted_at = NOW(), updated_at = NOW() WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <update id="restore">
+        UPDATE member SET deleted_at = NULL, login_fail_count = 0, locked_until = NULL, updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="purge">
+        UPDATE member
+        SET email = CONCAT('deleted_', id, '@deleted.invalid'),
+            phone = CONCAT('d', id),
+            nickname = CONCAT('deleted_', id),
+            password = '',
+            name = '탈퇴회원',
+            birth_date = '1900-01-01',
+            profile_image_path = NULL,
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="findPurgeTargets" resultType="Member">
+        SELECT * FROM member
+        WHERE deleted_at IS NOT NULL AND deleted_at &lt; #{cutoff} AND password != ''
+    </select>
+
+</mapper>

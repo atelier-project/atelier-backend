@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.faq.FaqMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO faq (member_id, title, content, created_at, updated_at)
+        VALUES (#{memberId}, #{title}, #{content}, NOW(), NOW())
+    </insert>
+
+    <select id="selectAll" resultType="Faq">
+        SELECT id, member_id, title, content, created_at, updated_at
+        FROM faq WHERE deleted_at IS NULL ORDER BY id
+    </select>
+
+    <select id="countAlive" resultType="int">
+        SELECT COUNT(*) FROM faq WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <update id="update">
+        UPDATE faq SET title = #{title}, content = #{content}, updated_at = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="softDelete">
+        UPDATE faq SET deleted_at = NOW(), updated_at = NOW() WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+</mapper>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.comment.CommentMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO comment (general_post_id, member_id, content, created_at, updated_at)
+        VALUES (#{postId}, #{memberId}, #{content}, NOW(), NOW())
+    </insert>
+
+    <select id="findAlive" resultType="CommentRow">
+        SELECT c.id, c.general_post_id AS post_id, c.member_id, c.content, c.created_at, c.updated_at
+        FROM comment c
+        JOIN member m ON m.id = c.member_id
+        JOIN general_post p ON p.id = c.general_post_id
+        JOIN member pm ON pm.id = p.member_id
+        WHERE c.id = #{id} AND c.deleted_at IS NULL AND m.deleted_at IS NULL
+          AND p.deleted_at IS NULL AND pm.deleted_at IS NULL
+    </select>
+
+    <select id="selectByPost" resultType="CommentRow">
+        SELECT c.id, c.general_post_id AS post_id, c.member_id, c.content, c.created_at, c.updated_at,
+               (c.updated_at &gt; c.created_at) AS edited,
+               m.nickname AS author_nickname,
+               m.profile_image_path AS author_profile_image_path,
+               (SELECT COUNT(*) FROM comment_like cl WHERE cl.comment_id = c.id) AS like_count,
+               EXISTS(SELECT 1 FROM comment_like cl
+                      WHERE cl.comment_id = c.id AND cl.member_id = #{viewerId}) AS liked
+        FROM comment c JOIN member m ON m.id = c.member_id
+        WHERE c.general_post_id = #{postId} AND c.deleted_at IS NULL AND m.deleted_at IS NULL
+        <choose>
+            <when test="popular">ORDER BY like_count DESC, c.id DESC</when>
+            <otherwise>ORDER BY c.id DESC</otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="selectByMember" resultType="CommentRow">
+        SELECT c.id, c.general_post_id AS post_id, c.member_id, c.content, c.created_at, c.updated_at,
+               p.title AS post_title
+        FROM comment c
+        JOIN general_post p ON p.id = c.general_post_id
+        JOIN member pm ON pm.id = p.member_id
+        WHERE c.member_id = #{memberId} AND c.deleted_at IS NULL
+          AND p.deleted_at IS NULL AND pm.deleted_at IS NULL
+        <if test="cursor != null">AND c.id &lt; #{cursor}</if>
+        ORDER BY c.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <update id="update">
+        UPDATE comment SET content = #{content}, updated_at = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="softDelete">
+        UPDATE comment SET deleted_at = NOW(), updated_at = NOW() WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <insert id="insertLike">
+        INSERT IGNORE INTO comment_like (comment_id, member_id, created_at, updated_at)
+        VALUES (#{commentId}, #{memberId}, NOW(), NOW())
+    </insert>
+
+    <delete id="deleteLike">
+        DELETE FROM comment_like WHERE comment_id = #{commentId} AND member_id = #{memberId}
+    </delete>
+
+</mapper>

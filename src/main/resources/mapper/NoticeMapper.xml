@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.notice.NoticeMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO notice (member_id, title, content, created_at, updated_at)
+        VALUES (#{memberId}, #{title}, #{content}, NOW(), NOW())
+    </insert>
+
+    <select id="findAlive" resultType="NoticeRow">
+        SELECT id, member_id, title, content, pin_order, view_count, created_at, updated_at
+        FROM notice WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <update id="update">
+        UPDATE notice SET title = #{title}, content = #{content}, updated_at = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="softDelete">
+        UPDATE notice SET deleted_at = NOW(), pin_order = NULL, updated_at = NOW()
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <update id="increaseViewCount">
+        UPDATE notice SET view_count = view_count + 1 WHERE id = #{id}
+    </update>
+
+    <select id="selectList" resultType="NoticeRow">
+        SELECT n.id, n.title, n.pin_order, n.view_count, n.created_at, r.seq,
+               EXISTS(SELECT 1 FROM upload_file f
+                      WHERE f.target_type = 'NOTICE_ATTACHMENT' AND f.target_id = n.id) AS has_attachment
+        FROM notice n
+        LEFT JOIN (SELECT id, ROW_NUMBER() OVER (ORDER BY created_at, id) AS seq
+                   FROM notice WHERE deleted_at IS NULL AND pin_order IS NULL) r ON r.id = n.id
+        WHERE n.deleted_at IS NULL
+        ORDER BY (n.pin_order IS NULL), n.pin_order, n.created_at DESC, n.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAlive" resultType="long">
+        SELECT COUNT(*) FROM notice WHERE deleted_at IS NULL
+    </select>
+
+    <select id="selectOrderedIds" resultType="long">
+        SELECT id FROM notice WHERE deleted_at IS NULL
+        ORDER BY (pin_order IS NULL), pin_order, created_at DESC, id DESC
+    </select>
+
+    <update id="clearPins">
+        UPDATE notice SET pin_order = NULL WHERE pin_order IS NOT NULL
+    </update>
+
+    <update id="setPin">
+        UPDATE notice SET pin_order = #{pinOrder} WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <select id="countAliveByIds" resultType="int">
+        SELECT COUNT(*) FROM notice WHERE deleted_at IS NULL AND id IN
+        <foreach collection="ids" item="noticeId" open="(" separator="," close=")">#{noticeId}</foreach>
+    </select>
+
+</mapper>
