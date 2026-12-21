@@ -25,7 +25,7 @@
 | PUT, DELETE | /posts/{id}/like | 좋아요 추가, 취소 |
 | PUT, DELETE | /posts/{id}/comments/{commentId}/like | 좋아요 추가, 취소 |
 
-page는 0부터 시작하고 sort는 latest 또는 popular다. 제목은 1~100자, description은 최대 2,000자다.
+page는 0부터 시작하고 게시글 sort는 latest, likes(기존 popular도 허용), views다. 댓글은 latest, likes, popular를 지원한다. 제목은 1~100자, description은 최대 2,000자다.
 ssafy 작성 화면에 맞춰 본문과 사진 중 하나 이상을 받는다. 첫 사진이 대표 사진이다.
 
 ```json
@@ -64,3 +64,59 @@ multipart/form-data의 file 필드로 한 번에 한 파일씩 전송한다. 응
 파일당 최대 10MB다. 사진은 JPG·PNG·GIF·WebP, 첨부는 PDF·JPG·PNG·DOCX·XLSX·PPTX·HWP를 받는다.
 기본 저장 위치는 `~/.atelier/uploads`이며 `ATELIER_UPLOAD_DIR`로 변경할 수 있다.
 매일 한국 시간 03시 15분에 24시간 넘게 연결되지 않은 업로드를 정리한다.
+
+
+## 기존 MySQL 볼륨 업데이트
+
+새 Docker 볼륨은 초기화 시 01-schema.sql과 02-community.sql을 순서대로 실행한다.
+기존 볼륨은 자동 갱신되지 않는다. 백엔드 루트에서 아래 명령으로 추가 테이블 8개를 생성한다.
+이 스크립트는 기존 테이블과 데이터를 유지한다.
+
+```powershell
+docker compose up -d --wait mysql
+docker compose exec mysql sh -c 'mysql -uroot -p "$MYSQL_DATABASE" < /docker-entrypoint-initdb.d/02-community.sql'
+```
+
+비밀번호 요청 시 로컬 MySQL root 암호를 입력한다. 다른 MySQL 환경은 관리 도구에서
+`docker/mysql/init/02-community.sql`을 실행한다. 대상 DB는 atelier다.
+
+선택 사항으로 atelier를 선택한 뒤 `docker/mysql/examples/community.sql`을 실행하면 현재 주·월의
+대회 및 주제 3개, 작업실 2개, 전시 1개가 생긴다. 표지 경로는 프론트 public/mock 기준이다.
+기존 ID는 덮어쓰지 않는다. 작품과 회원 데이터는 생성하지 않는다. 운영자가 studio_work와
+exhibition_work에 공개 게시글 ID와 순서를 등록하면 갤러리에 표시된다.
+
+## 커뮤니티 검색과 화면 응답
+
+```http
+GET /posts?keyword=blue%20winter&sort=views&multiplePhotos=true&popularOnly=false&page=0&size=24&format=screen
+```
+
+- 제목·본문·닉네임에서 공백으로 나눈 모든 검색어를 찾는다. multiplePhotos는 사진 2장 이상, popularOnly는 활성 회원의 좋아요 1개 이상이다.
+- size(1~100), paged=true 또는 format=screen을 지정하면 content, totalElements, totalPages, hasNext, page, size를 반환한다. 모두 생략하면 기존 배열 응답을 유지한다.
+- 게시글 목록·상세와 댓글 목록에서 format=screen을 쓰면 ID가 문자열이고 author에 작성자 정보를 담는다. 사진은 절대 주소 배열 images와 수정용 imageIds로 구분한다. 댓글 본문은 text로 반환한다. 최초 작성 시각과 수정 시각이 같으면 updatedAt은 null이다. likes는 서버 집계값이고 liked는 현재 회원의 상태다.
+
+## 홈·대회·작업실·전시
+
+| 메서드 | 경로 | 동작 |
+|---|---|---|
+| GET | /home/feed | 커뮤니티 최신순, 기본 4개, page와 size 지원 |
+| GET | /home/artists | 사진 게시글을 최근에 올린 작가 5명과 각 3개 미리보기 |
+| GET | /home/highlights | 화면과 동일하게 전체 기간 사진 게시글 중 좋아요 상위 10개 |
+| GET | /contests | 한국 시간 기준 시작 시각 이상, 종료 시각 미만인 대회와 주제 |
+| GET | /contests/{id} | 대회 안내 및 기간 |
+| GET | /contests/{id}/candidates | 로그인한 회원의 사진이 있는 작품 |
+| GET | /contests/{id}/entries | 참가 작품, 홈에서는 size=4 |
+| POST | /contests/{id}/entries | 본인 작품 제출. 본문은 {"postId":123}. 중복 또는 기간 외 요청은 409 |
+| GET | /studios | keyword, region, joinedOnly로 검색. joinedOnly=true는 로그인 필요 |
+| GET | /studios/regions | 지역 필터 목록 |
+| GET | /studios/{id} | 소개, meeting 모임 안내, 회원 수, 가입 여부 |
+| PUT, DELETE | /studios/{id}/membership | 가입 또는 탈퇴. 성공 시 204 |
+| GET | /studios/{id}/works | 공동 갤러리 |
+| GET | /studios/{id}/messages | 가입자만 최근 50건을 시간순 조회. after 또는 before에 메시지 ID 하나를 지정해 추가 조회 |
+| POST | /studios/{id}/messages | 가입자만 전송. 본문은 {"text":"안녕하세요"}. 최대 1,000자 |
+| GET | /exhibitions | 전체 전시. activeOnly=true는 한국 날짜 기준 진행 중인 전시 |
+| GET | /exhibitions/{id} | 제목, 설명, 종류, 표지, 기간 |
+| GET | /exhibitions/{id}/works | 전시 작품 |
+
+참가 후보·참가작·공동 갤러리·전시 작품은 page=0, size=24가 기본이며 최대 100개까지 조회한다.
+홈과 갤러리는 커뮤니티 게시글만 대상으로 한다. 채팅은 HTTP 추가 조회 방식이다.
