@@ -71,4 +71,36 @@ class PostServiceTest {
         assertThatThrownBy(() -> comments.save(null, 1L, null, "hello"))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("401");
     }
+
+    @Autowired LikeService likes;
+
+    @Test
+    void repeatedLikesCountOnceAndChangeRanking() {
+        long post = posts.save(-10L, null, "test", "story", List.of());
+        long first = comments.save(-11L, post, null, "first");
+        comments.save(-11L, post, null, "second");
+        for (int i = 0; i < 2; i++) {
+            likes.setPostLike(-11L, post, true);
+            likes.setCommentLike(-10L, post, first, true);
+        }
+        assertThat(reader.detail(post, -11L).likes()).isOne();
+        assertThat(reader.detail(post, -11L).liked()).isTrue();
+        var top = comments.list(post, -10L, 0, true).getFirst();
+        assertThat(top.id()).isEqualTo(first);
+        assertThat(top.likes()).isOne();
+        assertThat(top.liked()).isTrue();
+        likes.setPostLike(-11L, post, false);
+        likes.setCommentLike(-10L, post, first, false);
+        assertThat(reader.detail(post, -11L).likes()).isZero();
+        assertThat(comments.list(post, -10L, 0, true).getFirst().content()).isEqualTo("second");
+    }
+
+    @Test
+    void deletedCommentsCannotReceiveLikes() {
+        long post = posts.save(-10L, null, "test", "story", List.of());
+        long id = comments.save(-11L, post, null, "first");
+        comments.delete(-11L, post, id);
+        assertThatThrownBy(() -> likes.setCommentLike(-10L, post, id, true))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("404");
+    }
 }
