@@ -181,6 +181,11 @@ class CommunityApiTest {
                 .andExpect(jsonPath("$.content[0].images.length()").value(2));
         mvc.perform(get("/posts").param("keyword", query).param("size","1").param("page","10"))
                 .andExpect(jsonPath("$.content").isEmpty()).andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/home/feed")).andExpect(jsonPath("$.size").value(4));
+        mvc.perform(get("/home/artists")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].previewWorks[0].image").isString());
+        mvc.perform(get("/home/highlights")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].images").isArray());
         mvc.perform(get("/posts").param("size","0")).andExpect(status().isBadRequest());
     }
 }
