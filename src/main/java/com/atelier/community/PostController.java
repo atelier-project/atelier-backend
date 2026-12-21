@@ -18,6 +18,7 @@ import static org.springframework.http.HttpStatus.*;
 @RequiredArgsConstructor
 public class PostController {
     private final PostService posts;
+    private final PostSearch search;
     private final PostReader reader;
     private final CommentService comments;
     private final LikeService likes;
@@ -33,17 +34,22 @@ public class PostController {
     private boolean popular(String sort) {
         return switch (sort) {
             case "latest" -> false;
-            case "popular" -> true;
+            case "popular", "likes" -> true;
             default -> throw new ResponseStatusException(BAD_REQUEST);
         };
     }
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<PostReader.Artwork> list(Principal principal, @RequestParam(defaultValue = "") String keyword,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort) {
-        Long viewer = members.viewer(principal);
-        return posts.list(keyword, page, popular(sort)).stream().map(p -> reader.describe(p, viewer)).toList();
+    public Object list(Principal principal, @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "latest") String sort,
+            @RequestParam(defaultValue = "false") boolean multiplePhotos,
+            @RequestParam(defaultValue = "false") boolean popularOnly,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(defaultValue = "false") boolean paged) {
+        var filter = new PostSearch.Filter(keyword, sort, multiplePhotos ? 2 : 0, popularOnly);
+        var result = search.search(filter, page, size == null ? 24 : size, members.viewer(principal));
+        return paged || size != null ? result : result.content();
     }
 
     @GetMapping("/{id}")

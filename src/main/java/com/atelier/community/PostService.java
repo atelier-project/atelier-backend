@@ -44,6 +44,7 @@ class PostService {
         post.updatedAt = now();
         if (postId == null) em.persist(post);
 
+        em.flush();
         uploads.link(actor.id(), UploadStore.Kind.GENERAL_POST_IMAGE, post.id, imageIds);
         return post.id;
     }
@@ -53,21 +54,6 @@ class PostService {
         var post = access.visiblePost(id);
         actor.requireOwner(post.memberId, true);
         post.deletedAt = now();
-    }
-
-    @Transactional(readOnly = true)
-    List<GeneralPost> list(String keyword, int page, boolean popular) {
-        if (page < 0 || page > Integer.MAX_VALUE / 24) throw new ResponseStatusException(BAD_REQUEST);
-        String order = popular ? """
-                (select count(*) from general_post_like l join member a on a.id=l.member_id
-                 where l.general_post_id=p.id and a.deleted_at is null) desc,
-                """ : "";
-        return em.unwrap(org.hibernate.Session.class).createNativeQuery("""
-                select p.* from general_post p join member m on m.id=p.member_id
-                where p.deleted_at is null and m.deleted_at is null
-                  and (locate(?1,p.title)>0 or locate(?1,p.content)>0 or locate(?1,m.nickname)>0)
-                order by
-                """ + order + " p.created_at desc, p.id desc", GeneralPost.class)
-                .setParameter(1, keyword).setFirstResult(page * 24).setMaxResults(24).getResultList();
+        em.flush();
     }
 }

@@ -140,4 +140,41 @@ class CommunityApiTest {
         mvc.perform(put(path).principal(admin).contentType("application/json").content(draft))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void searchesAcrossFieldsBeforeCountingAndPaging() throws Exception {
+        db.update("""
+            insert into general_post(id,member_id,title,content,view_count,created_at,updated_at) values
+            (-401,-301,'winter-atelier','blue',5,now(),now()),
+            (-402,-301,'winter-atelier','blue',15,now(),now()),
+            (-403,-301,'winter-atelier','red',30,now(),now())
+            """);
+        db.update("""
+            insert into general_post_like(member_id,general_post_id,created_at,updated_at)
+            values(-302,-401,now(),now())
+            """);
+        for (int i = 0; i < 2; i++) {
+            db.update("""
+                insert into upload_file(member_id,target_type,target_id,original_name,stored_path,
+                    content_type,file_size,sort_order,created_at,updated_at)
+                values(-301,'GENERAL_POST_IMAGE',-401,'test.png',?,'image/png',10,?,now(),now())
+                """, "search-test-" + i, i);
+        }
+        String query = "winter-atelier  blue api-user";
+        mvc.perform(get("/posts").param("keyword", query).param("sort","views").param("size","1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2)).andExpect(jsonPath("$.hasNext").value(true))
+                .andExpect(jsonPath("$.content[0].id").value(-402));
+        mvc.perform(get("/posts").param("keyword", query).param("sort","likes").param("size","1")
+                        .param("page","1"))
+                .andExpect(jsonPath("$.hasNext").value(false)).andExpect(jsonPath("$.content[0].id").value(-402));
+        mvc.perform(get("/posts").param("keyword", query).param("multiplePhotos","true")
+                        .param("popularOnly","true").param("paged","true").principal(admin))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].liked").value(true))
+                .andExpect(jsonPath("$.content[0].images.length()").value(2));
+        mvc.perform(get("/posts").param("keyword", query).param("size","1").param("page","10"))
+                .andExpect(jsonPath("$.content").isEmpty()).andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/posts").param("size","0")).andExpect(status().isBadRequest());
+    }
 }

@@ -18,6 +18,7 @@ class PostServiceTest {
     @Autowired JdbcTemplate db;
     @Autowired PostService posts;
     @Autowired PostReader reader;
+    @Autowired PostSearch search;
 
     @BeforeEach
     void members() {
@@ -34,10 +35,12 @@ class PostServiceTest {
     void editsTextPostAndHidesDeletedPosts() {
         long id = posts.save(-10L, null, "test", "story", List.of());
         posts.save(-10L, id, "revised", "story", List.of());
-        assertThat(posts.list("revised", 0, true)).extracting(p -> p.id).contains(id);
+        assertThat(search.search(new PostSearch.Filter("revised", "likes", 0, false), 0, 24, null)
+                .content()).extracting(PostReader.Artwork::id).contains(id);
         assertThat(reader.detail(id, null).title()).isEqualTo("revised");
         posts.delete(-12L, id);
-        assertThat(posts.list("revised", 0, false)).extracting(p -> p.id).doesNotContain(id);
+        assertThat(search.search(new PostSearch.Filter("revised", "latest", 0, false), 0, 24, null)
+                .content()).extracting(PostReader.Artwork::id).doesNotContain(id);
     }
 
     @Test
