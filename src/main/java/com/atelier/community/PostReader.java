@@ -17,11 +17,11 @@ class PostReader {
     private final PostMapper mapper;
 
     record Image(long id, String name, String url) {}
-    record Artwork(long id, String title, String description, long authorId, String nickname,
+    record Artwork(long id, String title, String description, String genre, long authorId, String nickname,
                    String profileImagePath, LocalDateTime createdAt, LocalDateTime updatedAt,
                    int views, long likes, boolean liked, long comments, List<Image> images) {
         Artwork withView() {
-            return new Artwork(id, title, description, authorId, nickname, profileImagePath, createdAt,
+            return new Artwork(id, title, description, genre, authorId, nickname, profileImagePath, createdAt,
                     updatedAt, views + 1, likes, liked, comments, images);
         }
     }
@@ -41,7 +41,7 @@ class PostReader {
     }
 
     static Artwork artwork(PostRow row, List<Image> images) {
-        return new Artwork(row.id(), row.title(), row.content(), row.memberId(), row.nickname(),
+        return new Artwork(row.id(), row.title(), row.content(), row.genre(), row.memberId(), row.nickname(),
                 row.profileImagePath(), row.createdAt(), row.updatedAt(), row.viewCount(), row.likes(),
                 row.liked(), row.comments(), images);
     }
