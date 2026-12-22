@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.community.CommentMapper">
+
+    <select id="findByPost" resultType="com.atelier.community.CommentService$Reply">
+        SELECT c.id, c.member_id AS author_id, m.nickname, m.profile_image_path, c.content,
+               c.created_at, c.updated_at, COUNT(a.id) AS likes, COALESCE(MAX(a.id = #{viewer}), 0) AS liked
+        FROM comment c JOIN member m ON m.id = c.member_id
+        LEFT JOIN comment_like l ON l.comment_id = c.id
+        LEFT JOIN member a ON a.id = l.member_id AND a.deleted_at IS NULL
+        WHERE c.general_post_id = #{postId} AND c.deleted_at IS NULL AND m.deleted_at IS NULL
+        GROUP BY c.id, m.id
+        ORDER BY
+        <if test="popular">likes DESC,</if>
+        c.created_at DESC, c.id DESC
+        LIMIT 20 OFFSET #{offset}
+    </select>
+
+    <select id="findByMember" resultType="com.atelier.community.CommentService$Mine">
+        SELECT c.id, c.content, c.created_at, p.id AS post_id, p.title AS post_title
+        FROM comment c
+        JOIN general_post p ON p.id = c.general_post_id AND p.deleted_at IS NULL
+        JOIN member m ON m.id = p.member_id AND m.deleted_at IS NULL
+        WHERE c.member_id = #{memberId} AND c.deleted_at IS NULL
+        ORDER BY c.created_at DESC, c.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findOwner" resultType="long">
+        SELECT c.member_id FROM comment c JOIN member m ON c.member_id = m.id
+        WHERE c.id = #{commentId} AND c.general_post_id = #{postId}
+          AND c.deleted_at IS NULL AND m.deleted_at IS NULL
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO comment (general_post_id, member_id, content, created_at, updated_at)
+        VALUES (#{postId}, #{memberId}, #{content}, #{now}, #{now})
+    </insert>
+
+    <update id="update">
+        UPDATE comment SET content = #{content}, updated_at = #{now} WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <update id="softDelete">
+        UPDATE comment SET deleted_at = #{now} WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+</mapper>

@@ -77,6 +77,14 @@ class CommunityApiTest {
     }
 
     @Test
+    void listsMyComments() throws Exception {
+        db.update("insert into general_post(id,member_id,title,created_at,updated_at) values(-802,-301,'mine',now(),now())");
+        db.update("insert into comment(general_post_id,member_id,content,created_at,updated_at) values(-802,-302,'hi',now(),now())");
+        mvc.perform(get("/members/me/comments").principal(admin))
+                .andExpect(jsonPath("$[0].content").value("hi")).andExpect(jsonPath("$[0].postId").value("-802"))
+                .andExpect(jsonPath("$[0].postTitle").value("mine"));
+    }
+    @Test
     void listsMemberAndLikedPosts() throws Exception {
         db.update("insert into general_post(id,member_id,title,created_at,updated_at) values(-801,-301,'mine',now(),now())");
         db.update("insert into general_post_like(member_id,general_post_id,created_at,updated_at) values(-302,-801,now(),now())");
