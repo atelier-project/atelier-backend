@@ -13,9 +13,4 @@ public class LogNotificationSender implements NotificationSender {
     public void sendCode(VerificationType type, String target, String code) {
         log.info("[인증 코드 발송] {} {} -> {}", type, target, code);
     }
-
-    @Override
-    public void sendPasswordResetLink(String email, String link) {
-        log.info("[비밀번호 재설정 링크 발송] {} -> {}", email, link);
-    }
 }

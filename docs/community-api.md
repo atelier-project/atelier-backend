@@ -23,8 +23,6 @@
 | POST | /register | phone, email, password, nickname, name, birthDate, agreedToTerms. 인증을 먼저 완료해야 한다 |
 | POST | /login, /restore | identifier(휴대폰·이메일·닉네임), password |
 | POST, GET | /logout, /me | |
-| POST | /password-resets | email |
-| POST | /password-resets/confirm | token, password |
 | GET, PATCH, DELETE | /members/me | 내 정보 조회·변경·탈퇴 |
 | PUT | /members/me/profile | multipart: nickname, image, deleteImage |
 | GET | /members/{nickname} | 공개 프로필 |

@@ -40,9 +40,6 @@ public interface MemberMapper {
     /** null이 아닌 필드(name, phone, email, password)만 변경한다. */
     void updateInfo(Member patch);
 
-    /** 비밀번호를 바꾸고 로그인 실패 횟수 · 잠금을 해제한다. */
-    void resetPassword(@Param("id") long id, @Param("password") String password);
-
     void softDelete(@Param("id") long id);
 
     void restore(@Param("id") long id);

@@ -21,6 +21,3 @@ mybatis:
     jdbc-type-for-null: 'NULL'
     local-cache-scope: statement
     arg-name-based-constructor-auto-mapping: true
-
-app:
-  frontend-url: http://localhost:5173

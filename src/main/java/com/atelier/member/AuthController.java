@@ -17,7 +17,6 @@ public class AuthController {
 
     private final AuthService authService;
     private final MemberService memberService;
-    private final PasswordResetService passwordResetService;
 
     @PostMapping("/login")
     public AuthResponse login(@RequestBody LoginRequest body, HttpServletRequest request) {
@@ -46,18 +45,6 @@ public class AuthController {
     @GetMapping("/me")
     public AuthResponse me(@Auth LoginMember member) {
         return AuthResponse.from(memberService.getAlive(member.id()));
-    }
-
-    @PostMapping("/password-resets")
-    public ResponseEntity<Void> requestPasswordReset(@RequestBody PasswordResetRequest body) {
-        passwordResetService.request(body.email());
-        return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/password-resets/confirm")
-    public ResponseEntity<Void> confirmPasswordReset(@RequestBody PasswordResetConfirmRequest body) {
-        passwordResetService.confirm(body.token(), body.password());
-        return ResponseEntity.noContent().build();
     }
 
     /** 세션 고정 공격을 막기 위해 기존 세션을 버리고 새 세션을 만든다. 브라우저 종료 시 로그아웃(세션 쿠키). */

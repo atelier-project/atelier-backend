@@ -17,7 +17,7 @@ public class CommunityWebConfig implements WebMvcConfigurer {
         if (origins.length == 0) return;
         for (String path : List.of("/demo/session", "/contests/**", "/studios/**", "/exhibitions/**", "/home/**", "/posts/**", "/notices/**", "/faqs/**",
                 "/login", "/logout", "/restore", "/me", "/register", "/nicknames/**", "/verifications/**",
-                "/password-resets", "/password-resets/**", "/members/**")) {
+                "/members/**")) {
             registry.addMapping(path).allowedOrigins(origins).allowCredentials(true)
                     .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
         }

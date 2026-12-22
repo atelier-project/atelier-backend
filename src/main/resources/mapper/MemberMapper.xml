@@ -71,11 +71,6 @@
         WHERE id = #{id}
     </update>
 
-    <update id="resetPassword">
-        UPDATE member SET password = #{password}, login_fail_count = 0, locked_until = NULL, updated_at = NOW()
-        WHERE id = #{id}
-    </update>
-
     <update id="softDelete">
         UPDATE member SET deleted_at = NOW(), updated_at = NOW() WHERE id = #{id} AND deleted_at IS NULL
     </update>
