@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.faq.FaqMapper">
+
+    <select id="findActive" resultType="com.atelier.faq.FaqController$Answer">
+        SELECT id, title, content FROM faq WHERE deleted_at IS NULL ORDER BY created_at, id
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO faq (member_id, title, content, created_at, updated_at)
+        VALUES (#{memberId}, #{title}, #{content}, #{now}, #{now})
+    </insert>
+
+    <update id="update">
+        UPDATE faq SET title = #{title}, content = #{content}, updated_at = #{now}
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <update id="softDelete">
+        UPDATE faq SET deleted_at = #{now} WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+</mapper>
