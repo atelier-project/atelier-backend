@@ -28,6 +28,9 @@
 | GET, PATCH, DELETE | /members/me | 내 정보 조회·변경·탈퇴 |
 | PUT | /members/me/profile | multipart: nickname, image, deleteImage |
 | GET | /members/{nickname} | 공개 프로필 |
+| GET | /members/{nickname}/posts | 그 회원의 작품. page, size |
+| GET | /members/me/liked-posts | 좋아요한 작품. page, size |
+| GET | /members/me/comments | 내 댓글. page, size(기본 20) |
 
 문자·메일은 실제로 보내지 않고 인증번호와 재설정 링크를 서버 로그에 남긴다.
 5회 연속 비밀번호가 틀리면 10분 동안 423을 반환한다.
