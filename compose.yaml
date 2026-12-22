@@ -59,6 +59,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?required}
       ATELIER_UPLOAD_DIR: /uploads
       ATELIER_DEMO_ENABLED: ${ATELIER_DEMO_ENABLED:-true}
+      ATELIER_AI_GMS_KEY: ${GMS_API_KEY:-}
+      ATELIER_AI_GMS_MODEL: ${GMS_MODEL:-gpt-4o-mini}
       TZ: Asia/Seoul
     volumes:
       - uploads:/uploads

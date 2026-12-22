@@ -31,3 +31,5 @@ prepare가 Exited (0)이면 성공이다. 이후 Spring Boot가 http://localhost
 
 [커뮤니티 API 및 기존 MySQL 볼륨 업데이트 방법](docs/community-api.md)
 Atelier - 예술 작품 커뮤니티·매매 서비스 백엔드
+
+[사진 기반 AI 초안 설정](docs/ai-draft.md)
