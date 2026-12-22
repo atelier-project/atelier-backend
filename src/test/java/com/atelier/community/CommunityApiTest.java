@@ -77,6 +77,19 @@ class CommunityApiTest {
     }
 
     @Test
+    void readsHomeExhibitionsAndStudioLists() throws Exception {
+        db.update("insert into exhibition values('ex-test','kind','t','d','c','2000-01-01','2999-12-31')");
+        db.update("insert into studio values('st-test','studio-test','region-test','d','i','m')");
+        mvc.perform(get("/exhibitions").param("activeOnly","true")).andExpect(status().isOk());
+        mvc.perform(get("/exhibitions/ex-test")).andExpect(jsonPath("$.period").value("2000.01.01 – 2999.12.31"));
+        mvc.perform(get("/studios").param("region","region-test")).andExpect(jsonPath("$[0].id").value("st-test"));
+        mvc.perform(get("/studios/regions")).andExpect(status().isOk());
+        mvc.perform(get("/home/feed")).andExpect(status().isOk());
+        mvc.perform(get("/home/highlights")).andExpect(status().isOk());
+        mvc.perform(get("/home/artists")).andExpect(status().isOk());
+        mvc.perform(get("/contests")).andExpect(status().isOk());
+    }
+    @Test
     void listsMyComments() throws Exception {
         db.update("insert into general_post(id,member_id,title,created_at,updated_at) values(-802,-301,'mine',now(),now())");
         db.update("insert into comment(general_post_id,member_id,content,created_at,updated_at) values(-802,-302,'hi',now(),now())");

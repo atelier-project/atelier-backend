@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.community.HomeMapper">
+
+    <select id="findFeaturedArtistWorks" resultType="com.atelier.community.ArtistWorkRow">
+        WITH ranked AS (
+            SELECT m.id AS author, m.nickname, p.id, p.title, p.created_at,
+                   ROW_NUMBER() OVER (PARTITION BY m.id ORDER BY p.created_at DESC, p.id DESC) AS pos,
+                   COUNT(*) OVER (PARTITION BY m.id) AS works,
+                   (SELECT f.id FROM upload_file f WHERE f.target_type = 'GENERAL_POST_IMAGE'
+                    AND f.target_id = p.id ORDER BY f.sort_order, f.id LIMIT 1) AS photo
+            FROM general_post p JOIN member m ON m.id = p.member_id
+            WHERE p.deleted_at IS NULL AND m.deleted_at IS NULL AND EXISTS
+                (SELECT 1 FROM upload_file f WHERE f.target_type = 'GENERAL_POST_IMAGE' AND f.target_id = p.id)
+        ), featured AS (
+            SELECT author, created_at, id FROM ranked WHERE pos = 1 ORDER BY created_at DESC, id DESC LIMIT 5
+        )
+        SELECT r.author, r.nickname, r.id, r.title, r.works, r.photo
+        FROM ranked r JOIN featured f ON f.author = r.author WHERE r.pos &lt;= 3
+        ORDER BY f.created_at DESC, f.id DESC, r.pos
+    </select>
+
+</mapper>
