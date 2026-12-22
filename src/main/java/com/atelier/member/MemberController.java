@@ -1,14 +1,9 @@
 package com.atelier.member;
 
-import com.atelier.comment.CommentService;
-import com.atelier.comment.MyCommentItem;
 import com.atelier.common.ApiException;
 import com.atelier.common.Auth;
 import com.atelier.common.LoginMember;
-import com.atelier.common.SliceResponse;
 import com.atelier.file.FileStorage;
-import com.atelier.post.PostListItem;
-import com.atelier.post.PostService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -40,8 +35,6 @@ public class MemberController {
     private static final Duration REAUTH_TTL = Duration.ofMinutes(10);
 
     private final MemberService memberService;
-    private final PostService postService;
-    private final CommentService commentService;
     private final FileStorage fileStorage;
 
     @PostMapping
@@ -95,30 +88,11 @@ public class MemberController {
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/me/liked-posts")
-    public SliceResponse<PostListItem> likedPosts(@Auth LoginMember member,
-                                                  @RequestParam(required = false) Long cursor) {
-        return postService.listLiked(member.id(), cursor);
-    }
-
-    @GetMapping("/me/comments")
-    public SliceResponse<MyCommentItem> myComments(@Auth LoginMember member,
-                                                   @RequestParam(required = false) Long cursor) {
-        return commentService.listMine(member.id(), cursor);
-    }
-
     // ---------- 프로필 조회(누구나) ----------
 
     @GetMapping("/{nickname}")
     public ProfileResponse profile(@PathVariable String nickname) {
         return ProfileResponse.from(memberService.getAliveByNickname(nickname));
-    }
-
-    @GetMapping("/{nickname}/posts")
-    public SliceResponse<PostListItem> posts(@PathVariable String nickname,
-                                             @RequestParam(required = false) Long cursor,
-                                             @Auth(required = false) LoginMember viewer) {
-        return postService.listByMember(nickname, cursor, viewer);
     }
 
     @GetMapping("/{id}/profile-image")

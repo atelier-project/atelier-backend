@@ -6,7 +6,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 10MB
-      max-request-size: 120MB
+      max-request-size: 11MB
 
 server:
   servlet:
@@ -19,6 +19,8 @@ mybatis:
   configuration:
     map-underscore-to-camel-case: true
     jdbc-type-for-null: 'NULL'
+    local-cache-scope: statement
+    arg-name-based-constructor-auto-mapping: true
 
 app:
   upload-dir: ./uploads

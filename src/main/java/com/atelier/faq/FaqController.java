@@ -1,22 +1,37 @@
 package com.atelier.faq;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
 import lombok.RequiredArgsConstructor;
+import java.time.LocalDateTime;
+import org.springframework.data.repository.Repository;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** FAQ 목록(비회원 포함 누구나). 작성 순서대로 전체. */
+@Entity
+class Faq {
+    @Id Long id;
+    String title;
+    String content;
+    LocalDateTime createdAt;
+    LocalDateTime deletedAt;
+}
+
+interface FaqRepository extends Repository<Faq, Long> {
+    List<FaqController.Answer> findByDeletedAtIsNullOrderByCreatedAtAscIdAsc();
+}
+
 @RestController
-@RequestMapping("/api/faqs")
 @RequiredArgsConstructor
 public class FaqController {
+    private final FaqRepository repository;
 
-    private final FaqService faqService;
+    public record Answer(long id, String title, String content) {}
 
-    @GetMapping
-    public List<FaqItem> list() {
-        return faqService.list();
+    @GetMapping("/faqs")
+    public List<Answer> list() {
+        return repository.findByDeletedAtIsNullOrderByCreatedAtAscIdAsc();
     }
 }
