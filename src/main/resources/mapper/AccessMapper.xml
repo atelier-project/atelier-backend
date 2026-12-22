@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.community.AccessMapper">
+
+    <select id="findActiveRole" resultType="string">
+        SELECT role FROM member WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <select id="findActiveMemberIdByNickname" resultType="long">
+        SELECT id FROM member WHERE nickname = #{nickname} AND deleted_at IS NULL
+    </select>
+
+    <select id="findVisiblePost" resultType="com.atelier.community.GeneralPost">
+        SELECT p.* FROM general_post p JOIN member m ON m.id = p.member_id
+        WHERE p.id = #{id} AND p.deleted_at IS NULL AND m.deleted_at IS NULL
+        <if test="lock">FOR UPDATE OF p</if>
+    </select>
+
+</mapper>

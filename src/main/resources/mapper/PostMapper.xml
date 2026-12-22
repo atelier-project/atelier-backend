@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.community.PostMapper">
+
+    <sql id="likes">
+        (SELECT COUNT(*) FROM general_post_like l JOIN member a ON a.id = l.member_id
+         WHERE l.general_post_id = p.id AND a.deleted_at IS NULL)
+    </sql>
+
+    <sql id="columns">
+        SELECT p.id, p.title, p.content, p.member_id, p.created_at, p.updated_at, p.view_count,
+               m.nickname, m.profile_image_path,
+               (SELECT COUNT(*) FROM comment c JOIN member a ON a.id = c.member_id
+                WHERE c.general_post_id = p.id AND c.deleted_at IS NULL AND a.deleted_at IS NULL) AS comments,
+               EXISTS(SELECT 1 FROM general_post_like l JOIN member a ON a.id = l.member_id
+                WHERE l.general_post_id = p.id AND a.deleted_at IS NULL AND a.id = #{viewer}) AS liked,
+               <include refid="likes"/> AS likes
+        FROM general_post p JOIN member m ON m.id = p.member_id
+    </sql>
+
+    <sql id="searchCondition">
+        p.deleted_at IS NULL AND m.deleted_at IS NULL
+        <if test="filter.minimumPhotos > 0">
+            AND (SELECT COUNT(*) FROM upload_file f WHERE f.target_type = 'GENERAL_POST_IMAGE'
+                 AND f.target_id = p.id) >= #{filter.minimumPhotos}
+        </if>
+        <if test="filter.popularOnly">
+            AND <include refid="likes"/> > 0
+        </if>
+        <foreach collection="terms" item="term">
+            AND LOCATE(#{term}, CONCAT_WS(' ', p.title, p.content, m.nickname)) > 0
+        </foreach>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO general_post (member_id, title, content, created_at, updated_at)
+        VALUES (#{memberId}, #{title}, #{content}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <update id="update">
+        UPDATE general_post SET title = #{title}, content = #{content}, updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <update id="softDelete">
+        UPDATE general_post SET deleted_at = #{deletedAt} WHERE id = #{id}
+    </update>
+
+    <select id="findRow" resultType="com.atelier.community.PostRow">
+        <include refid="columns"/>
+        WHERE p.id = #{id} AND m.deleted_at IS NULL
+    </select>
+
+    <select id="findPhotos" resultType="com.atelier.community.PhotoRow">
+        SELECT target_id, id, original_name FROM upload_file
+        WHERE target_type = 'GENERAL_POST_IMAGE'
+          AND target_id IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+        ORDER BY target_id, sort_order, id
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM general_post p JOIN member m ON m.id = p.member_id
+        WHERE <include refid="searchCondition"/>
+    </select>
+
+    <select id="search" resultType="com.atelier.community.PostRow">
+        <include refid="columns"/>
+        WHERE <include refid="searchCondition"/>
+        ORDER BY
+        <if test="filter.sort == 'likes' or filter.sort == 'popular'">likes DESC,</if>
+        <if test="filter.sort == 'views'">p.view_count DESC,</if>
+        p.created_at DESC, p.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="gallery" resultType="com.atelier.community.PostRow">
+        <include refid="columns"/>
+        <choose>
+            <when test="gallery == 'CONTEST'">JOIN contest_entry g ON g.post_id = p.id WHERE g.contest_id = #{key}</when>
+            <when test="gallery == 'STUDIO'">JOIN studio_work g ON g.post_id = p.id WHERE g.studio_id = #{key}</when>
+            <when test="gallery == 'EXHIBITION'">JOIN exhibition_work g ON g.post_id = p.id WHERE g.exhibition_id = #{key}</when>
+            <when test="gallery == 'LIKED'">JOIN general_post_like g ON g.general_post_id = p.id WHERE g.member_id = #{key}</when>
+            <otherwise>WHERE p.member_id = #{key}</otherwise>
+        </choose>
+        AND p.deleted_at IS NULL AND m.deleted_at IS NULL
+        <if test="gallery != 'MEMBER' and gallery != 'LIKED'">
+            AND EXISTS (SELECT 1 FROM upload_file f WHERE f.target_type = 'GENERAL_POST_IMAGE' AND f.target_id = p.id)
+        </if>
+        ORDER BY
+        <choose>
+            <when test="gallery == 'STUDIO' or gallery == 'EXHIBITION'">g.sort_order,</when>
+            <when test="gallery == 'CONTEST' or gallery == 'LIKED'">g.created_at DESC,</when>
+            <otherwise>p.created_at DESC,</otherwise>
+        </choose>
+        p.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+</mapper>

@@ -1,6 +1,5 @@
 package com.atelier.community;
 
-import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +15,7 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 @RequiredArgsConstructor
 @Transactional
 class PostService {
-    private final EntityManager em;
+    private final PostMapper mapper;
     private final CommunityAccess access;
     private final UploadStore uploads;
 
@@ -42,9 +41,8 @@ class PostService {
         post.title = title.strip();
         post.content = description == null ? null : description.strip();
         post.updatedAt = now();
-        if (postId == null) em.persist(post);
-
-        em.flush();
+        if (postId == null) mapper.insert(post);
+        else mapper.update(post);
         uploads.link(actor.id(), UploadStore.Kind.GENERAL_POST_IMAGE, post.id, imageIds);
         return post.id;
     }
@@ -54,6 +52,6 @@ class PostService {
         var post = access.lockVisiblePost(id);
         actor.requireOwner(post.memberId, true);
         post.deletedAt = now();
-        em.flush();
+        mapper.softDelete(post);
     }
 }

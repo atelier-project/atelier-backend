@@ -1,7 +1,8 @@
 package com.atelier.community;
 
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+import org.springframework.web.server.ResponseStatusException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,7 +14,7 @@ import java.util.List;
 @Transactional(readOnly = true)
 class PostReader {
     private final CommunityAccess access;
-    private final JdbcClient db;
+    private final PostMapper mapper;
 
     record Image(long id, String name, String url) {}
     record Artwork(long id, String title, String description, long authorId, String nickname,
@@ -30,24 +31,18 @@ class PostReader {
     }
 
     Artwork describe(GeneralPost post, Long viewer) {
-        var images = db.sql("""
-                select id, original_name as name, concat('/posts/',target_id,'/images/',id) as url
-                from upload_file
-                where target_type='GENERAL_POST_IMAGE' and target_id=? order by sort_order,id
-                """).param(post.id).query(Image.class).list();
-        return db.sql("""
-                select m.nickname, m.profile_image_path,
-                  (select count(*) from comment c join member a on a.id=c.member_id
-                   where c.general_post_id=:post and c.deleted_at is null and a.deleted_at is null) as comments,
-                  (select count(*) from general_post_like l join member a on a.id=l.member_id
-                   where l.general_post_id=:post and a.deleted_at is null) as likes,
-                  exists(select 1 from general_post_like l join member a on a.id=l.member_id
-                   where l.general_post_id=:post and a.deleted_at is null and a.id=:viewer) as liked
-                from member m where m.id=:author and m.deleted_at is null
-                """).param("post", post.id).param("viewer", viewer).param("author", post.memberId)
-                .query((rs, row) -> new Artwork(post.id, post.title, post.content, post.memberId,
-                        rs.getString("nickname"), rs.getString("profile_image_path"), post.createdAt,
-                        post.updatedAt, post.viewCount, rs.getLong("likes"), rs.getBoolean("liked"),
-                        rs.getLong("comments"), images)).single();
+        var row = mapper.findRow(post.id, viewer);
+        if (row == null) throw new ResponseStatusException(NOT_FOUND);
+        return artwork(row, mapper.findPhotos(List.of(post.id)).stream().map(PostReader::image).toList());
+    }
+
+    static Image image(PhotoRow photo) {
+        return new Image(photo.id(), photo.originalName(), "/posts/" + photo.targetId() + "/images/" + photo.id());
+    }
+
+    static Artwork artwork(PostRow row, List<Image> images) {
+        return new Artwork(row.id(), row.title(), row.content(), row.memberId(), row.nickname(),
+                row.profileImagePath(), row.createdAt(), row.updatedAt(), row.viewCount(), row.likes(),
+                row.liked(), row.comments(), images);
     }
 }

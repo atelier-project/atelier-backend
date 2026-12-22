@@ -77,6 +77,14 @@ class CommunityApiTest {
     }
 
     @Test
+    void listsMemberAndLikedPosts() throws Exception {
+        db.update("insert into general_post(id,member_id,title,created_at,updated_at) values(-801,-301,'mine',now(),now())");
+        db.update("insert into general_post_like(member_id,general_post_id,created_at,updated_at) values(-302,-801,now(),now())");
+        mvc.perform(get("/members/api-user/posts")).andExpect(jsonPath("$[0].id").value("-801"));
+        mvc.perform(get("/members/me/liked-posts").principal(admin)).andExpect(jsonPath("$[0].id").value("-801"));
+        mvc.perform(get("/members/me/liked-posts")).andExpect(status().isUnauthorized());
+    }
+    @Test
     void uploadAndReadPhotoOnlyPost() throws Exception {
         byte[] png = java.util.Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRfoAAAAASUVORK5CYII=");
