@@ -52,4 +52,11 @@
         </choose>
     </select>
 
+    <select id="findMarketDownload" resultType="com.atelier.community.UploadStore$Download">
+        SELECT f.stored_path, f.target_type, f.original_name, f.content_type FROM upload_file f
+        JOIN trade_listing l ON l.id = f.target_id
+        JOIN member m ON m.id = l.seller_id
+        WHERE f.target_type = 'MARKET_IMAGE' AND f.id = #{fileId} AND l.id = #{target}
+          AND l.status != 'CANCELLED' AND m.deleted_at IS NULL
+    </select>
 </mapper>

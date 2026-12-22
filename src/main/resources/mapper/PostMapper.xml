@@ -20,6 +20,7 @@
 
     <sql id="searchCondition">
         p.deleted_at IS NULL AND m.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM market_listing l WHERE l.post_id = p.id)
         <if test="filter.minimumPhotos > 0">
             AND (SELECT COUNT(*) FROM upload_file f WHERE f.target_type = 'GENERAL_POST_IMAGE'
                  AND f.target_id = p.id) >= #{filter.minimumPhotos}
@@ -80,9 +81,13 @@
             <when test="gallery == 'STUDIO'">JOIN studio_work g ON g.post_id = p.id WHERE g.studio_id = #{key}</when>
             <when test="gallery == 'EXHIBITION'">JOIN exhibition_work g ON g.post_id = p.id WHERE g.exhibition_id = #{key}</when>
             <when test="gallery == 'LIKED'">JOIN general_post_like g ON g.general_post_id = p.id WHERE g.member_id = #{key}</when>
+            <when test="gallery == 'MARKET'">JOIN market_listing l ON l.post_id = p.id WHERE 1 = 1</when>
             <otherwise>WHERE p.member_id = #{key}</otherwise>
         </choose>
         AND p.deleted_at IS NULL AND m.deleted_at IS NULL
+        <if test="gallery != 'MARKET'">
+            AND NOT EXISTS (SELECT 1 FROM market_listing l WHERE l.post_id = p.id)
+        </if>
         <if test="gallery != 'MEMBER' and gallery != 'LIKED'">
             AND EXISTS (SELECT 1 FROM upload_file f WHERE f.target_type = 'GENERAL_POST_IMAGE' AND f.target_id = p.id)
         </if>

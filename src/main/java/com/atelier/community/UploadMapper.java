@@ -23,4 +23,6 @@ interface UploadMapper {
 
     UploadStore.Download findDownload(@Param("target") long target, @Param("fileId") long fileId,
                                       @Param("notice") boolean notice);
+
+    UploadStore.Download findMarketDownload(@Param("target") long target, @Param("fileId") long fileId);
 }

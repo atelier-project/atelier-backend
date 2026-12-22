@@ -42,7 +42,7 @@ class PostSearch {
         return new Page(content, total, (total + size - 1) / size, offset + size < total, page, size);
     }
 
-    enum Gallery { CONTEST, STUDIO, EXHIBITION, OWN, MEMBER, LIKED }
+    enum Gallery { CONTEST, STUDIO, EXHIBITION, OWN, MEMBER, LIKED, MARKET }
 
     List<ScreenResponse.Artwork> gallery(Gallery gallery, Object key, Long viewer, int page, int size) {
         if (page < 0 || size < 1 || size > 100) throw new ResponseStatusException(BAD_REQUEST);

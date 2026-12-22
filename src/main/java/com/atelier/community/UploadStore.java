@@ -24,7 +24,7 @@ import static org.springframework.http.HttpStatus.*;
 @Transactional
 @Slf4j
 public class UploadStore {
-    public enum Kind { GENERAL_POST_IMAGE, NOTICE_IMAGE, NOTICE_ATTACHMENT }
+    public enum Kind { GENERAL_POST_IMAGE, MARKET_IMAGE, NOTICE_IMAGE, NOTICE_ATTACHMENT }
     public record Uploaded(long id, String name) {}
     private final Path root;
     private final UploadMapper mapper;
@@ -105,7 +105,14 @@ public class UploadStore {
 
     @Transactional(readOnly = true)
     public ResponseEntity<Resource> download(long target, long fileId, boolean notice) {
-        var file = mapper.findDownload(target, fileId, notice);
+        return serve(mapper.findDownload(target, fileId, notice));
+    }
+
+    ResponseEntity<Resource> marketDownload(long target, long fileId) {
+        return serve(mapper.findMarketDownload(target, fileId));
+    }
+
+    private ResponseEntity<Resource> serve(Download file) {
         if (file == null) throw new ResponseStatusException(NOT_FOUND);
         Path path = resolve(file.storedPath());
         if (!Files.isRegularFile(path)) throw new ResponseStatusException(NOT_FOUND);

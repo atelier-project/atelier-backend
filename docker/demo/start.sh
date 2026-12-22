@@ -5,6 +5,9 @@ run_sql() {
 }
 run_sql < /schema/02-community.sql
 run_sql < /schema/03-genre.sql
+run_sql < /schema/04-market.sql
+run_sql < /schema/05-trade.sql
+run_sql < /schema/06-trade-refund.sql
 [ "$DEMO_ENABLED" = true ] || exit 0
 run_sql -e "CREATE TABLE IF NOT EXISTS atelier_demo_version (version VARCHAR(64) PRIMARY KEY, installed_at DATETIME NOT NULL)"
 active=$(mktemp)
@@ -31,4 +34,23 @@ if [ "$installed" = 0 ]; then
   echo 'COMMIT;' >> "$active"
   run_sql < "$active"
 fi
-echo "Atelier catalog-v2 ready"
+installed=$(run_sql -e "SELECT COUNT(*) FROM atelier_demo_version WHERE version='catalog-v3'")
+if [ "$installed" = 1 ]; then
+  run_sql -e "SELECT stored_path FROM upload_file WHERE stored_path LIKE 'catalog-v3-%'" > "$active"
+fi
+while read -r source target size; do
+  if [ "$installed" = 1 ] && ! grep -Fxq "$target" "$active"; then continue; fi
+  if [ ! -f "/uploads/$target" ] || [ "$(wc -c < "/uploads/$target")" -ne "$size" ]; then
+    cp "/demo/images/webp/$source" "/uploads/$target.part"
+    test "$(wc -c < "/uploads/$target.part")" -eq "$size"
+    mv "/uploads/$target.part" "/uploads/$target"
+  fi
+done < /demo/images-v3.txt
+if [ "$installed" = 0 ]; then
+  run_sql < /demo/market-v3.sql
+fi
+echo "Atelier catalog-v3 ready"
+if [ "$(run_sql -e "SELECT COUNT(*) FROM atelier_demo_version WHERE version='contest-v4'")" = 0 ]; then
+  run_sql < /demo/contest-v4.sql
+fi
+echo "Atelier contest-v4 ready"
