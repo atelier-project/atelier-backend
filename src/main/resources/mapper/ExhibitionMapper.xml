@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.community.ExhibitionMapper">
+
+    <sql id="columns">
+        SELECT e.*, CONCAT(DATE_FORMAT(starts_on, '%Y.%m.%d'), ' – ', DATE_FORMAT(ends_on, '%Y.%m.%d')) AS period
+        FROM exhibition e
+    </sql>
+
+    <select id="findAll" resultType="com.atelier.community.ExhibitionController$Exhibition">
+        <include refid="columns"/>
+        <if test="on != null">WHERE #{on} BETWEEN starts_on AND ends_on</if>
+        ORDER BY starts_on DESC, id
+    </select>
+
+    <select id="find" resultType="com.atelier.community.ExhibitionController$Exhibition">
+        <include refid="columns"/> WHERE id = #{id}
+    </select>
+
+</mapper>
