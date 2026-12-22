@@ -18,10 +18,10 @@ import static org.springframework.http.HttpStatus.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class NoticeController {
-    private final NoticeRepository notices;
+    private final NoticeMapper notices;
     private final DailyViews views;
 
-    record Page(List<NoticeRepository.Summary> content, long totalElements, long totalPages) {}
+    record Page(List<NoticeMapper.Summary> content, long totalElements, long totalPages) {}
 
     @GetMapping
     public Page list(@RequestParam(defaultValue = "0") int page,
@@ -51,19 +51,19 @@ public class NoticeController {
     @GetMapping("/{id}")
     @Transactional
     public Detail detail(@PathVariable long id, HttpServletRequest request) {
-        var notice = notices.findByIdAndDeletedAtIsNull(id)
-                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        var notice = notices.find(id);
+        if (notice == null) throw new ResponseStatusException(NOT_FOUND);
         var links = notices.neighbors(id);
         var uploads = notices.uploads(id);
-        var files = uploads.stream().filter(u -> u.getType().equals("NOTICE_ATTACHMENT"))
-                .map(u -> new Attachment(u.getId(), u.getName())).toList();
-        var images = uploads.stream().filter(u -> u.getType().equals("NOTICE_IMAGE"))
+        var files = uploads.stream().filter(u -> u.type().equals("NOTICE_ATTACHMENT"))
+                .map(u -> new Attachment(u.id(), u.name())).toList();
+        var images = uploads.stream().filter(u -> u.type().equals("NOTICE_IMAGE"))
                 .map(u -> new Image(org.springframework.web.servlet.support.ServletUriComponentsBuilder
-                        .fromCurrentRequestUri().path("/files/{file}").buildAndExpand(u.getId()).toUriString(),
-                        u.getName())).toList();
+                        .fromCurrentRequestUri().path("/files/{file}").buildAndExpand(u.id()).toUriString(),
+                        u.name())).toList();
         return new Detail(id, notice.title, notice.content, notice.createdAt, notice.updatedAt,
                 notice.viewCount + (views.count(DailyViews.Target.NOTICE, id, request) ? 1 : 0), notice.pinOrder, files, images,
-                links.getPreviousId() == null ? null : new Link(links.getPreviousId(), links.getPreviousTitle()),
-                links.getNextId() == null ? null : new Link(links.getNextId(), links.getNextTitle()));
+                links.previousId() == null ? null : new Link(links.previousId(), links.previousTitle()),
+                links.nextId() == null ? null : new Link(links.nextId(), links.nextTitle()));
     }
 }

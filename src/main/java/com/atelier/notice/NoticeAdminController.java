@@ -6,8 +6,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -28,7 +26,7 @@ import static org.springframework.http.HttpStatus.*;
 @Transactional
 public class NoticeAdminController {
     private final RequestMember members;
-    private final JdbcClient db;
+    private final NoticeMapper notices;
     private final UploadStore uploads;
 
     record Draft(@NotBlank @Size(max = 100) String title, @NotBlank String content,
@@ -58,11 +56,9 @@ public class NoticeAdminController {
     public Id create(Principal principal, @Valid @RequestBody Draft body) {
         long actor = members.admin(principal);
         checkContent(body);
-        var key = new GeneratedKeyHolder();
-        var time = now();
-        db.sql("insert into notice(member_id,title,content,created_at,updated_at) values(?,?,?,?,?)")
-                .params(actor, body.title().strip(), body.content(), time, time).update(key);
-        long id = key.getKey().longValue();
+        var notice = new NewNotice(actor, body.title().strip(), body.content(), now());
+        notices.insert(notice);
+        long id = notice.id;
         link(actor, id, body);
         return new Id(id);
     }
@@ -71,8 +67,7 @@ public class NoticeAdminController {
     public Id edit(Principal principal, @PathVariable long id, @Valid @RequestBody Draft body) {
         long actor = members.admin(principal);
         checkContent(body);
-        int count = db.sql("update notice set title=?,content=?,updated_at=? where id=? and deleted_at is null")
-                .params(body.title().strip(), body.content(), now(), id).update();
+        int count = notices.update(id, body.title().strip(), body.content(), now());
         if (count == 0) throw new ResponseStatusException(NOT_FOUND);
         link(actor, id, body);
         return new Id(id);
@@ -82,8 +77,7 @@ public class NoticeAdminController {
     @ResponseStatus(NO_CONTENT)
     public void delete(Principal principal, @PathVariable long id) {
         members.admin(principal);
-        if (db.sql("update notice set deleted_at=?,pin_order=null where id=? and deleted_at is null")
-                .params(now(), id).update() == 0) throw new ResponseStatusException(NOT_FOUND);
+        if (notices.softDelete(id, now()) == 0) throw new ResponseStatusException(NOT_FOUND);
     }
 
     @PutMapping("/pins")
@@ -93,10 +87,9 @@ public class NoticeAdminController {
         if (ids.size() > 3 || ids.stream().anyMatch(Objects::isNull) || new HashSet<>(ids).size() != ids.size()) {
             throw new ResponseStatusException(BAD_REQUEST);
         }
-        db.sql("update notice set pin_order=null where pin_order is not null").update();
+        notices.clearPins();
         for (int i = 0; i < ids.size(); i++) {
-            if (db.sql("update notice set pin_order=? where id=? and deleted_at is null")
-                    .params(i + 1, ids.get(i)).update() == 0) throw new ResponseStatusException(NOT_FOUND);
+            if (notices.pin(ids.get(i), i + 1) == 0) throw new ResponseStatusException(NOT_FOUND);
         }
     }
 }
