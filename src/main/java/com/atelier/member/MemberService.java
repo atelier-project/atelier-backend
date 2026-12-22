@@ -38,7 +38,7 @@ public class MemberService {
         if (Period.between(birthDate, LocalDate.now()).getYears() < 14) {
             throw ApiException.badRequest("만 14세 미만은 가입할 수 없습니다");
         }
-        if (!Boolean.TRUE.equals(request.agreed())) {
+        if (!Boolean.TRUE.equals(request.agreedToTerms())) {
             throw ApiException.badRequest("이용약관과 개인정보 수집에 동의해주세요");
         }
 

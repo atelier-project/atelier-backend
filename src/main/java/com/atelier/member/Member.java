@@ -28,7 +28,7 @@ public class Member {
 
     /** 프로필 사진이 없으면 null(화면에서 기본 이미지 표시). */
     public static String profileImageUrl(Long memberId, String profileImagePath) {
-        return profileImagePath == null ? null : "/api/members/" + memberId + "/profile-image";
+        return profileImagePath == null ? null : "/members/" + memberId + "/profile-image";
     }
 
     public String profileImageUrl() {

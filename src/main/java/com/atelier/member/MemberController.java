@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,10 +23,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Duration;
-import java.util.Map;
 
 @RestController
-@RequestMapping("/api/members")
+@RequestMapping("/members")
 @RequiredArgsConstructor
 public class MemberController {
 
@@ -36,12 +34,6 @@ public class MemberController {
 
     private final MemberService memberService;
     private final FileStorage fileStorage;
-
-    @PostMapping
-    public ResponseEntity<Map<String, Long>> signup(@RequestBody SignupRequest body) {
-        long id = memberService.signup(body);
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id));
-    }
 
     // ---------- 내 정보 ----------
 

@@ -11,6 +11,27 @@
 - 브라우저에서 세션을 유지하려면 fetch 옵션에 `credentials: 'include'`를 넣는다. 회원은 ID, 비회원은 세션별로 한국 날짜 하루 한 번 상세 조회수를 올린다. 중복 기록은 앱 메모리에 있어 재시작 때 초기화되며 여러 인스턴스 간 공유되지 않는다.
 - 파일 요청 외에는 JSON을 사용한다. 생성은 201, 수정은 200이고 응답은 `{"id":1}` 형태다. 좋아요 변경, 고정 순서 변경, 삭제는 204다. 잘못된 입력은 400, 인증 실패는 401, 권한 부족은 403, 숨김 또는 없는 대상은 404다.
 
+## 회원과 로그인
+
+세션 쿠키로 로그인 상태를 유지한다. 로그인·복구·내 정보 응답은 `{"member":{"id":"1","name":"닉네임","bio":""}}` 형태다.
+
+| 메서드 | 경로 | 요청 |
+|---|---|---|
+| POST | /verifications/{phone\|email} | value |
+| POST | /verifications/{phone\|email}/verify | value, code |
+| GET | /nicknames/{nickname}/availability | |
+| POST | /register | phone, email, password, nickname, name, birthDate, agreedToTerms. 인증을 먼저 완료해야 한다 |
+| POST | /login, /restore | identifier(휴대폰·이메일·닉네임), password |
+| POST, GET | /logout, /me | |
+| POST | /password-resets | email |
+| POST | /password-resets/confirm | token, password |
+| GET, PATCH, DELETE | /members/me | 내 정보 조회·변경·탈퇴 |
+| PUT | /members/me/profile | multipart: nickname, image, deleteImage |
+| GET | /members/{nickname} | 공개 프로필 |
+
+문자·메일은 실제로 보내지 않고 인증번호와 재설정 링크를 서버 로그에 남긴다.
+5회 연속 비밀번호가 틀리면 10분 동안 423을 반환한다.
+
 ## 게시글과 댓글
 
 | 메서드 | 경로 | 요청 |

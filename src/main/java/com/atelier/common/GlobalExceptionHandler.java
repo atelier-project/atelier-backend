@@ -69,6 +69,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
                                                              HttpStatusCode statusCode, WebRequest request) {
         String message = switch (statusCode.value()) {
+            case 401 -> "로그인이 필요합니다";
+            case 403 -> "권한이 없습니다";
+            case 409 -> "이미 처리되었거나 처리할 수 없는 요청입니다";
             case 404 -> "유효하지 않은 페이지입니다";
             case 405 -> "지원하지 않는 요청 방식입니다";
             case 415 -> "지원하지 않는 요청 형식입니다";

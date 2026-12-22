@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** 업로드 파일을 서버 폴더(app.upload-dir)에 저장한다. */
+/** 업로드 파일을 서버 폴더(atelier.upload-dir)에 저장한다. */
 @Component
 public class FileStorage {
 
@@ -42,7 +42,7 @@ public class FileStorage {
 
     private final Path root;
 
-    public FileStorage(@Value("${app.upload-dir}") String uploadDir) {
+    public FileStorage(@Value("${atelier.upload-dir:${user.home}/.atelier/uploads}") String uploadDir) {
         this.root = Path.of(uploadDir).toAbsolutePath().normalize();
     }
 

@@ -9,11 +9,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
@@ -22,18 +20,18 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
 
     @PostMapping("/login")
-    public LoginResponse login(@RequestBody LoginRequest body, HttpServletRequest request) {
-        Member member = authService.login(body.loginId(), body.password());
+    public AuthResponse login(@RequestBody LoginRequest body, HttpServletRequest request) {
+        Member member = authService.login(body.identifier(), body.password());
         startSession(request, member);
-        return LoginResponse.from(member);
+        return AuthResponse.from(member);
     }
 
     /** 탈퇴 후 30일 안의 계정 복구(비밀번호 일치 필요) 후 로그인. */
     @PostMapping("/restore")
-    public LoginResponse restore(@RequestBody LoginRequest body, HttpServletRequest request) {
-        Member member = authService.restore(body.loginId(), body.password());
+    public AuthResponse restore(@RequestBody LoginRequest body, HttpServletRequest request) {
+        Member member = authService.restore(body.identifier(), body.password());
         startSession(request, member);
-        return LoginResponse.from(member);
+        return AuthResponse.from(member);
     }
 
     @PostMapping("/logout")
@@ -46,19 +44,19 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public LoginResponse me(@Auth LoginMember member) {
-        return LoginResponse.from(memberService.getAlive(member.id()));
+    public AuthResponse me(@Auth LoginMember member) {
+        return AuthResponse.from(memberService.getAlive(member.id()));
     }
 
-    @PostMapping("/password-reset/request")
+    @PostMapping("/password-resets")
     public ResponseEntity<Void> requestPasswordReset(@RequestBody PasswordResetRequest body) {
-        passwordResetService.request(body.loginId());
+        passwordResetService.request(body.email());
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/password-reset/confirm")
+    @PostMapping("/password-resets/confirm")
     public ResponseEntity<Void> confirmPasswordReset(@RequestBody PasswordResetConfirmRequest body) {
-        passwordResetService.confirm(body.token(), body.newPassword());
+        passwordResetService.confirm(body.token(), body.password());
         return ResponseEntity.noContent().build();
     }
 

@@ -87,7 +87,7 @@ public class AuthService {
 
         if (member.getLockedUntil() != null && member.getLockedUntil().isAfter(now)) {
             long minutes = (long) Math.ceil(Duration.between(now, member.getLockedUntil()).toSeconds() / 60.0);
-            throw ApiException.tooManyRequests(minutes + "분 후 다시 시도해주세요");
+            throw new ApiException(HttpStatus.LOCKED, minutes + "분 후 다시 시도해주세요");
         }
         if (password == null || !passwordEncoder.matches(password, member.getPassword())) {
             int failCount = member.getLoginFailCount() + 1;

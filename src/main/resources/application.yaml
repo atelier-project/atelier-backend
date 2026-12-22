@@ -23,5 +23,4 @@ mybatis:
     arg-name-based-constructor-auto-mapping: true
 
 app:
-  upload-dir: ./uploads
   frontend-url: http://localhost:5173
