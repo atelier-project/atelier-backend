@@ -1,5 +1,6 @@
 services:
   mysql:
+    restart: unless-stopped
     image: mysql:8.4.13
 
     environment:
@@ -28,5 +29,40 @@ services:
       retries: 20
       start_period: 30s
 
+  prepare:
+    image: mysql:8.4.13
+    depends_on:
+      mysql:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/demo/start.sh"]
+    environment:
+      MYSQL_USER: ${DB_USERNAME:?required}
+      MYSQL_PWD: ${DB_PASSWORD:?required}
+      DEMO_ENABLED: ${ATELIER_DEMO_ENABLED:-true}
+    volumes:
+      - ./docker/demo:/demo:ro
+      - ./docker/mysql/init:/schema:ro
+      - ./docker/mysql/examples:/examples:ro
+      - uploads:/uploads
+
+  api:
+    restart: unless-stopped
+    build: .
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/atelier?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: ${DB_USERNAME:?required}
+      DB_PASSWORD: ${DB_PASSWORD:?required}
+      ATELIER_UPLOAD_DIR: /uploads
+      ATELIER_DEMO_ENABLED: ${ATELIER_DEMO_ENABLED:-true}
+      TZ: Asia/Seoul
+    volumes:
+      - uploads:/uploads
+
 volumes:
+  uploads:
   mysql_data:
