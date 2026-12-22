@@ -4,7 +4,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,7 +19,7 @@ import static org.springframework.http.HttpStatus.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ContestController {
-    private final JdbcClient db;
+    private final ContestMapper mapper;
     private final RequestMember members;
     private final PostSearch posts;
 
@@ -30,15 +29,14 @@ public class ContestController {
 
     @GetMapping
     public List<Contest> active() {
-        var now = PostService.now();
-        return db.sql("select * from contest where starts_at<=? and ends_at>? order by starts_at desc,id")
-                .params(now, now).query(Contest.class).list();
+        return mapper.findActive(PostService.now());
     }
 
     @GetMapping("/{id}")
     public Contest detail(@PathVariable String id) {
-        return db.sql("select * from contest where id=?").param(id).query(Contest.class).optional()
-                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        var contest = mapper.find(id);
+        if (contest == null) throw new ResponseStatusException(NOT_FOUND);
+        return contest;
     }
 
     @GetMapping("/{id}/entries")
@@ -66,15 +64,12 @@ public class ContestController {
         if (now.isBefore(contest.startsAt()) || !now.isBefore(contest.endsAt())) {
             throw new ResponseStatusException(CONFLICT, "Contest is closed");
         }
-        long owner = db.sql("select member_id from general_post where id=? and deleted_at is null for update")
-                .param(entry.postId()).query(Long.class).optional()
-                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        Long owner = mapper.lockPostOwner(entry.postId());
+        if (owner == null) throw new ResponseStatusException(NOT_FOUND);
         if (owner != user) throw new ResponseStatusException(FORBIDDEN);
-        if (db.sql("select count(*) from upload_file where target_type='GENERAL_POST_IMAGE' and target_id=?")
-                .param(entry.postId()).query(Long.class).single() == 0) throw new ResponseStatusException(BAD_REQUEST);
+        if (mapper.countPhotos(entry.postId()) == 0) throw new ResponseStatusException(BAD_REQUEST);
         try {
-            db.sql("insert into contest_entry(contest_id,post_id,created_at) values(?,?,?)")
-                    .params(id, entry.postId(), now).update();
+            mapper.insertEntry(id, entry.postId(), now);
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(CONFLICT, "Already submitted");
         }
