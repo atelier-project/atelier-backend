@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.community.StudioMapper">
+
+    <sql id="columns">
+        SELECT s.*,
+          (SELECT COUNT(*) FROM studio_member sm JOIN member m ON m.id = sm.member_id
+           WHERE sm.studio_id = s.id AND m.deleted_at IS NULL) AS members,
+          EXISTS(SELECT 1 FROM studio_member sm WHERE sm.studio_id = s.id AND sm.member_id = #{viewer}) AS joined
+        FROM studio s
+    </sql>
+
+    <sql id="message">
+        SELECT msg.id, msg.member_id AS author_id, m.nickname AS name, msg.content AS text, msg.created_at
+        FROM studio_message msg JOIN member m ON m.id = msg.member_id
+        WHERE msg.studio_id = #{studioId} AND m.deleted_at IS NULL
+    </sql>
+
+    <select id="search" resultType="com.atelier.community.StudioController$Studio">
+        <include refid="columns"/>
+        WHERE LOCATE(#{keyword}, s.name) > 0 AND (#{region} = '' OR s.region = #{region})
+        <if test="joinedOnly">HAVING joined = 1</if>
+        ORDER BY s.name, s.id
+    </select>
+
+    <select id="find" resultType="com.atelier.community.StudioController$Studio">
+        <include refid="columns"/>
+        WHERE s.id = #{id}
+    </select>
+
+    <select id="findRegions" resultType="string">
+        SELECT DISTINCT region FROM studio ORDER BY region
+    </select>
+
+    <insert id="join">
+        INSERT INTO studio_member (studio_id, member_id, joined_at) VALUES (#{studioId}, #{memberId}, #{now})
+        ON DUPLICATE KEY UPDATE joined_at = joined_at
+    </insert>
+
+    <delete id="leave">
+        DELETE FROM studio_member WHERE studio_id = #{studioId} AND member_id = #{memberId}
+    </delete>
+
+    <select id="lockMembership" resultType="long">
+        SELECT member_id FROM studio_member WHERE studio_id = #{studioId} AND member_id = #{memberId} FOR UPDATE
+    </select>
+
+    <select id="messagesAfter" resultType="com.atelier.community.StudioController$Message">
+        <include refid="message"/> AND msg.id > #{after} ORDER BY msg.id ASC LIMIT 50
+    </select>
+
+    <select id="messagesBefore" resultType="com.atelier.community.StudioController$Message">
+        <include refid="message"/> AND msg.id &lt; #{before} ORDER BY msg.id DESC LIMIT 50
+    </select>
+
+    <insert id="insertMessage" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO studio_message (studio_id, member_id, content, created_at)
+        VALUES (#{studioId}, #{memberId}, #{content}, #{now})
+    </insert>
+
+</mapper>
