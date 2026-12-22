@@ -5,7 +5,6 @@ import jakarta.servlet.http.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.server.ResponseStatusException;
@@ -24,16 +23,14 @@ public class DemoSession extends OncePerRequestFilter {
     private static final String SESSION = DemoSession.class.getName();
     private static final String ID = "-11006";
     private static final Set<String> ROUTES = Set.of("posts", "studios", "contests", "home", "exhibitions", "notices");
-    private final JdbcClient db;
+    private final DemoMapper mapper;
 
     record Guest(String id, String name, String bio) {}
 
     @PostMapping("/demo/session")
     public Guest start(HttpServletRequest request) {
-        var name = db.sql("""
-                select nickname from member where id=-11006 and email='ssafy@demo.invalid'
-                and role='USER' and deleted_at is null and password='!'
-                """).query(String.class).optional().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        var name = mapper.findDemoNickname();
+        if (name == null) throw new ResponseStatusException(NOT_FOUND);
         request.getSession().setAttribute(SESSION, true);
         request.changeSessionId();
         return new Guest(ID, name, "Atelier 개발용 체험 계정");

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.community.RetentionMapper">
+
+    <select id="lockExpired" resultType="long">
+        SELECT id FROM ${table} WHERE deleted_at &lt;= #{cutoff} ORDER BY deleted_at, id
+        LIMIT #{limit} FOR UPDATE SKIP LOCKED
+    </select>
+
+    <delete id="delete">
+        DELETE FROM ${table} WHERE deleted_at &lt;= #{cutoff}
+        AND id IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+    </delete>
+
+</mapper>

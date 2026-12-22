@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.community.DemoMapper">
+
+    <select id="findDemoNickname" resultType="string">
+        SELECT nickname FROM member WHERE id = -11006 AND email = 'ssafy@demo.invalid'
+        AND role = 'USER' AND deleted_at IS NULL AND password = '!'
+    </select>
+
+</mapper>

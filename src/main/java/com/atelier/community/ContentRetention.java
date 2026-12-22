@@ -2,7 +2,6 @@ package com.atelier.community;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -15,7 +14,7 @@ import java.util.List;
 @Slf4j
 class ContentRetention {
     private static final int BATCH = 100;
-    private final JdbcClient db;
+    private final RetentionMapper mapper;
     private final UploadStore uploads;
     private final TransactionTemplate transactions;
 
@@ -50,12 +49,9 @@ class ContentRetention {
 
     private int deleteBatch(Target target, LocalDateTime cutoff) {
         // Only enum constants supply SQL identifiers. Lock parents before touching their files.
-        var ids = db.sql("select id from " + target.table
-                        + " where deleted_at <= ? order by deleted_at,id limit ? for update skip locked")
-                .params(cutoff, BATCH).query(Long.class).list();
+        var ids = mapper.lockExpired(target.table, cutoff, BATCH);
         if (ids.isEmpty()) return 0;
         if (!target.types.isEmpty()) uploads.removeLinked(target.types, ids);
-        return db.sql("delete from " + target.table + " where id in (:ids) and deleted_at <= :cutoff")
-                .param("ids", ids).param("cutoff", cutoff).update();
+        return mapper.delete(target.table, ids, cutoff);
     }
 }

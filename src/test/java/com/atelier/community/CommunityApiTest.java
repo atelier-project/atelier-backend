@@ -20,7 +20,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class CommunityApiTest {
     @Autowired JdbcTemplate db;
-    @Autowired jakarta.persistence.EntityManager em;
     @Autowired WebApplicationContext context;
     MockMvc mvc;
     final Principal user = () -> "-301";
@@ -50,8 +49,6 @@ class CommunityApiTest {
         String path = "/posts/" + key();
         var session = new MockHttpSession();
         for (int i = 0; i < 2; i++) {
-            em.flush();
-            em.clear();
             mvc.perform(get(path).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.views").value(1));
         }
         mvc.perform(put(path).principal(admin).contentType("application/json").content(draft))
@@ -71,8 +68,6 @@ class CommunityApiTest {
         mvc.perform(delete(reply).principal(admin)).andExpect(status().isNoContent());
         mvc.perform(delete(path + "/like").principal(user)).andExpect(status().isNoContent());
         mvc.perform(delete(path).principal(admin)).andExpect(status().isNoContent());
-        em.flush();
-        em.clear();
         mvc.perform(get(path)).andExpect(status().isNotFound());
     }
 
