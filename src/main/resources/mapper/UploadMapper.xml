@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atelier.community.UploadMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO upload_file (member_id, target_type, original_name, stored_path, content_type,
+                                 file_size, created_at, updated_at)
+        VALUES (#{memberId}, #{targetType}, #{originalName}, #{storedPath}, #{contentType},
+                #{fileSize}, #{now}, #{now})
+    </insert>
+
+    <select id="findLinkedForUpdate" resultType="com.atelier.community.UploadStore$Stored">
+        SELECT id, stored_path AS path FROM upload_file
+        WHERE target_type = #{type} AND target_id = #{target} FOR UPDATE
+    </select>
+
+    <update id="link">
+        UPDATE upload_file SET target_id = #{target}, sort_order = #{sortOrder}, updated_at = #{now}
+        WHERE id = #{id} AND target_type = #{type}
+          AND ((target_id IS NULL AND member_id = #{member}) OR target_id = #{target})
+    </update>
+
+    <select id="findByTargetsForUpdate" resultType="com.atelier.community.UploadStore$Stored">
+        SELECT id, stored_path AS path FROM upload_file
+        WHERE target_type IN <foreach collection="types" item="t" open="(" separator="," close=")">#{t}</foreach>
+          AND target_id IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+        FOR UPDATE
+    </select>
+
+    <select id="findUnusedForUpdate" resultType="com.atelier.community.UploadStore$Stored">
+        SELECT id, stored_path AS path FROM upload_file
+        WHERE target_id IS NULL AND created_at &lt; #{cutoff} FOR UPDATE
+    </select>
+
+    <delete id="delete">
+        DELETE FROM upload_file WHERE id = #{id}
+    </delete>
+
+    <select id="findDownload" resultType="com.atelier.community.UploadStore$Download">
+        SELECT f.stored_path, f.target_type, f.original_name, f.content_type FROM upload_file f
+        WHERE f.target_id = #{target} AND f.id = #{fileId}
+        <choose>
+            <when test="notice">
+                AND f.target_type IN ('NOTICE_IMAGE', 'NOTICE_ATTACHMENT')
+                AND EXISTS (SELECT 1 FROM notice n WHERE n.id = f.target_id AND n.deleted_at IS NULL)
+            </when>
+            <otherwise>
+                AND f.target_type = 'GENERAL_POST_IMAGE'
+                AND EXISTS (SELECT 1 FROM general_post p JOIN member m ON m.id = p.member_id
+                            WHERE p.id = f.target_id AND p.deleted_at IS NULL AND m.deleted_at IS NULL)
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper>
