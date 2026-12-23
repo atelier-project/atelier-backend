@@ -24,7 +24,7 @@ public class StudioController {
     private final StudioMapper mapper;
 
     record Studio(String id, String name, String region, String description, String image,
-                  String meeting, long members, boolean joined) {}
+                  String meeting, long members, boolean joined, String detailImage) {}
     record Draft(@NotBlank @Size(max = 1000) String text) {}
     record Message(String id, String authorId, String name, String text, LocalDateTime createdAt) {}
     record Sent(String id) {}

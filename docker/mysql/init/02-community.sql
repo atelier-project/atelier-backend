@@ -29,6 +29,12 @@ CREATE TABLE IF NOT EXISTS studio (
     meeting VARCHAR(255) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS studio_detail_cover (
+    studio_id VARCHAR(64) PRIMARY KEY,
+    image VARCHAR(512) NOT NULL,
+    FOREIGN KEY (studio_id) REFERENCES studio(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS studio_member (
     studio_id VARCHAR(64) NOT NULL,
     member_id BIGINT NOT NULL,

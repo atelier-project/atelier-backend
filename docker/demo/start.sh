@@ -55,3 +55,7 @@ if [ "$(run_sql -e "SELECT COUNT(*) FROM atelier_demo_version WHERE version='con
   run_sql < /demo/contest-v4.sql
 fi
 echo "Atelier contest-v4 ready"
+if [ "$(run_sql -e "SELECT COUNT(*) FROM atelier_demo_version WHERE version='studio-v5'")" = 0 ]; then
+  run_sql < /demo/studio-v5.sql
+fi
+echo "Atelier studio-v5 ready"

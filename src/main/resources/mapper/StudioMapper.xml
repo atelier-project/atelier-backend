@@ -6,8 +6,10 @@
         SELECT s.*,
           (SELECT COUNT(*) FROM studio_member sm JOIN member m ON m.id = sm.member_id
            WHERE sm.studio_id = s.id AND m.deleted_at IS NULL) AS members,
-          EXISTS(SELECT 1 FROM studio_member sm WHERE sm.studio_id = s.id AND sm.member_id = #{viewer}) AS joined
+          EXISTS(SELECT 1 FROM studio_member sm WHERE sm.studio_id = s.id AND sm.member_id = #{viewer}) AS joined,
+          cover.image AS detail_image
         FROM studio s
+        LEFT JOIN studio_detail_cover cover ON cover.studio_id = s.id
     </sql>
 
     <sql id="message">
