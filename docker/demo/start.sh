@@ -8,6 +8,7 @@ run_sql < /schema/03-genre.sql
 run_sql < /schema/04-market.sql
 run_sql < /schema/05-trade.sql
 run_sql < /schema/06-trade-refund.sql
+run_sql < /schema/07-chat.sql
 [ "$DEMO_ENABLED" = true ] || exit 0
 run_sql -e "CREATE TABLE IF NOT EXISTS atelier_demo_version (version VARCHAR(64) PRIMARY KEY, installed_at DATETIME NOT NULL)"
 active=$(mktemp)
