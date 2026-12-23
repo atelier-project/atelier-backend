@@ -16,8 +16,11 @@ public class AiDraftController {
 
     @PostMapping
     AiDraftService.Draft suggest(HttpServletRequest request, @RequestParam MultipartFile image,
-                                @RequestParam AiDraftService.Kind kind) throws IOException {
+                                @RequestParam AiDraftService.Kind kind,
+                                @RequestParam(defaultValue = "") String dimensions,
+                                @RequestParam(defaultValue = "") String condition,
+                                @RequestParam(defaultValue = "") String delivery) throws IOException {
         long member = members.require(request.getUserPrincipal());
-        return drafts.suggest(member, kind, image);
+        return drafts.suggest(member, kind, image, new AiDraftService.ArtworkDetails(dimensions, condition, delivery));
     }
 }
